@@ -1,0 +1,38 @@
+# Estructura
+
+## Archivos raíz
+
+- `AGENTS.md`: qué es el proyecto en dos párrafos, tabla de skills a leer antes de trabajar
+  (nombre, ruta, cuándo leerla), tabla de comandos, árbol de carpetas comentado, reglas duras
+  numeradas, qué correr antes de dar algo por terminado y dónde está cada documento.
+  Es el punto de entrada de cualquier agente: si algo importa y no está acá, no existe.
+- `README.md`: para personas. Cómo levantarlo, requisitos y versiones, y enlaces a `docs/`.
+  No repite `AGENTS.md`; lo enlaza.
+- Archivos de versión de herramientas (`.nvmrc`, `packageManager`, `.python-version`,
+  lo que use el stack) para que `setup` valide versiones en vez de suponerlas.
+
+## `docs/`
+
+| Ruta | Contenido |
+| --- | --- |
+| `docs/adr/NNNN-titulo.md` | Una decisión por archivo: contexto, decisión, consecuencias. Numeradas, no se reescriben; una decisión nueva reemplaza a la vieja y la enlaza. |
+| `docs/backlog.md` | Lo que falta, en orden. El trabajo de producto arranca desde acá. |
+| `docs/domain/` | Reglas de negocio del modelo, si hay dominio. |
+| `docs/product/` | Visión y capacidades (por ejemplo una por `.feature`), si hay producto. |
+| `docs/config.md` | Variables de entorno, puertos, usuarios de demo. Nunca valores secretos. |
+| `docs/skills.md`, `docs/mcp.md` | Política de fuentes de skills y servidores MCP con sus permisos. |
+| `docs/releases.md` | Cómo se versiona y se publica. |
+
+## Fronteras
+
+- Separar dominio de infraestructura: el núcleo define puertos (interfaces) y no importa SDKs
+  externos; un adaptador por tecnología los implementa; la UI consume puertos.
+- La frontera se **comprueba**, no se pide: un test de arquitectura o una regla del linter que
+  falla si el núcleo importa el SDK.
+- En monorepos, un paquete por responsabilidad y un workspace declarado. No crear capas vacías
+  "por si acaso".
+
+## Trabajo en curso
+
+`odd/tasks/<feature>.md` para features grandes: specs con las palabras exactas del usuario,
+tareas con su commit y un log. Se borra o archiva al cerrar la feature.

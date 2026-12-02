@@ -1,0 +1,50 @@
+---
+name: estandar-proyecto
+description: Define cómo tiene que estar armado un repositorio de Xoje-Tech (estructura, AGENTS.md, ADR, calidad local igual a CI, hooks, secretos, skills y MCP fijados a commit, commits y PRs) y cómo auditar o completar uno existente. Úsala al crear un proyecto nuevo, al preparar su andamiaje o al revisar si un repo cumple el estándar; no sustituye las skills de cada tecnología ni impone un stack.
+---
+
+# Estándar de proyecto
+
+Un proyecto cumple el estándar cuando un agente o una persona nueva puede, sin preguntar,
+saber qué es, levantarlo, verificarlo igual que CI y entregar un cambio revisable. El estándar
+fija **qué tiene que existir y qué garantiza**, no qué tecnología usar: el stack lo decide cada
+proyecto en un ADR.
+
+## Cómo aplicarla
+
+1. **Proyecto existente:** auditar antes de escribir. Recorrer la lista de abajo y reportar
+   cada punto como cumple, falta o no aplica (con el motivo). No reorganizar lo que ya es
+   coherente; proponer lo que falta y esperar aprobación si cambia estructura o CI.
+2. **Proyecto nuevo:** crear primero `AGENTS.md`, el ADR del stack y el comando de
+   verificación; después el código. Cada pieza nueva entra con su comprobación.
+3. Una convención que el usuario corrige se convierte en regla que falla (lint o test) antes
+   que en prosa. Prosa sólo cuando ninguna herramienta la puede comprobar exacta.
+
+## Lista mínima
+
+| Área | Tiene que existir | Detalle |
+| --- | --- | --- |
+| Estructura | `AGENTS.md`, `README.md`, `docs/adr/`, `docs/backlog.md`, fronteras entre capas comprobadas | [estructura](references/estructura.md) |
+| Calidad | Un comando `verify` que es exactamente lo que corre CI; hook de pre-commit versionado; escaneo de secretos; cobertura con umbral medido | [calidad y CI](references/calidad-ci.md) |
+| Skills y MCP | Skills por tarea fijadas a commit, fuente propia separada de lo desplegado, chequeo de drift, MCP con permisos mínimos documentados | [skills y MCP](references/skills-mcp.md) |
+| Entrega | Conventional Commits, ramas cortas, PR con plantilla y evidencia, nada de push ni merge sin decisión humana | [entrega](references/entrega.md) |
+
+## Reglas que no se negocian
+
+- **Lo local y CI corren lo mismo.** Si CI comprueba algo que no se puede correr en local con
+  un comando documentado, el estándar no se cumple.
+- **No se debilita un control para pasar.** Ni borrar tests, ni bajar umbrales, ni
+  `--no-verify`. Si no pasa, el trabajo está incompleto y se reporta con el error exacto.
+- **Nada de secretos versionados.** Ni `.env`, ni claves de servicio. Un hallazgo del escáner
+  es un fallo real: se saca del commit y se rota la credencial.
+- **Toda dependencia de terceros fijada.** Acciones de CI y skills de terceros a un SHA;
+  paquetes con lockfile commiteado.
+- **Decisión con consecuencias ⇒ ADR.** Elegir stack, base de datos, autenticación o forma de
+  desplegar sin ADR deja al siguiente agente adivinando.
+- **Las reglas duras del proyecto viven en `AGENTS.md`** y cada una apunta a la comprobación
+  que la hace cumplir, si existe.
+
+## Al terminar
+
+Reportar la tabla de cumplimiento con evidencia (comando corrido y su salida resumida), lo que
+quedó pendiente y por qué. No declarar cumplido un punto que no se comprobó.

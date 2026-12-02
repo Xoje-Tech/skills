@@ -1,0 +1,44 @@
+# Skills
+
+Skills globales de Xoje-Tech. Este repositorio es la **fuente única**: las carpetas
+`~/.agents/skills/` y `<proyecto>/.agents/skills/` son instalaciones, no fuentes.
+
+## Regla principal
+
+1. Editar `skills/<nombre>/`.
+2. Ejecutar `python3 scripts/check_links.py` y dejar 0 enlaces rotos.
+3. Commit convencional (`feat(<skill>): ...`) en una rama y PR.
+4. Después del merge, propagar con `npx skills update -g`. Si `update` no refleja el
+   cambio en un repo privado, `npx skills add Xoje-Tech/skills -g -s '*' -y` reescribe la
+   instalación.
+
+## Instalación
+
+```bash
+npx skills add Xoje-Tech/skills --list            # ver qué expone
+npx skills add Xoje-Tech/skills -g -s '*' -y      # todas, global, con symlinks
+npx skills add Xoje-Tech/skills -s estandar-proyecto -y   # una, en un proyecto
+```
+
+Un proyecto que gestiona sus skills con `apm` puede fijarla a un commit:
+`Xoje-Tech/skills/skills/estandar-proyecto#<sha>`.
+
+## Qué entra
+
+Sólo skills **autocontenidas**: todos sus enlaces relativos resuelven dentro de este repo
+(`scripts/check_links.py` lo comprueba). Si una skill necesita datos de un proyecto concreto,
+vive en ese proyecto.
+
+## Contenido
+
+| Skill | Qué resuelve |
+| --- | --- |
+| `estandar-proyecto` | Qué tiene que tener todo repo (estructura, AGENTS.md, ADR, verify igual a CI, hooks, secretos, skills y MCP fijados, entrega) y cómo auditar uno existente |
+
+## Convenciones
+
+- El `description` del frontmatter define cuándo se dispara la skill: cambiarlo es un cambio
+  de comportamiento.
+- Español, con los términos técnicos en su idioma.
+- Sin rutas absolutas de máquina, credenciales ni datos personales.
+- El detalle va en `references/` y se carga bajo demanda.
