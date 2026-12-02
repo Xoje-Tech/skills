@@ -6,7 +6,8 @@ Skills globales de Xoje-Tech. Este repositorio es la **fuente única**: las carp
 ## Regla principal
 
 1. Editar `skills/<nombre>/`.
-2. Ejecutar `python3 scripts/check_links.py` y dejar 0 enlaces rotos.
+2. Ejecutar `python3 scripts/check_links.py` (0 enlaces rotos) y
+   `python3 scripts/check_public.py --history` (0 hallazgos).
 3. Commit convencional (`feat(<skill>): ...`) en una rama y PR.
 4. Después del merge, propagar con `npx skills update -g`. Si `update` no refleja el
    cambio en un repo privado, `npx skills add Xoje-Tech/skills -g -s '*' -y` reescribe la
@@ -40,5 +41,7 @@ vive en ese proyecto.
 - El `description` del frontmatter define cuándo se dispara la skill: cambiarlo es un cambio
   de comportamiento.
 - Español, con los términos técnicos en su idioma.
-- Sin rutas absolutas de máquina, credenciales ni datos personales.
+- Sin rutas absolutas de máquina, credenciales ni datos personales: el repo es público y
+  `scripts/check_public.py` lo comprueba en los archivos y en los emails de los commits.
+  Commits con el email noreply de GitHub.
 - El detalle va en `references/` y se carga bajo demanda.
