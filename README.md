@@ -35,6 +35,9 @@ vive en ese proyecto.
 | Skill | Qué resuelve |
 | --- | --- |
 | `estandar-proyecto` | Qué tiene que tener todo repo (estructura, AGENTS.md, ADR, verify igual a CI, hooks, secretos, skills y MCP fijados, entrega) y cómo auditar uno existente |
+| `incorporar-tecnologia` | Sumar una dependencia, servicio, action o MCP: oficial primero, fijado a SHA, con aprobación |
+| `cambiar-reglas-firestore` | Cambiar `firestore.rules` con test que falla primero, casos obligatorios y auditoría adversarial |
+| `componente-ui-storybook` | Componente React compartido con story por estado y revisión de accesibilidad |
 
 ## Convenciones
 
