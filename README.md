@@ -38,6 +38,11 @@ vive en ese proyecto.
 | `incorporar-tecnologia` | Sumar una dependencia, servicio, action o MCP: oficial primero, fijado a SHA, con aprobación |
 | `cambiar-reglas-firestore` | Cambiar `firestore.rules` con test que falla primero, casos obligatorios y auditoría adversarial |
 | `componente-ui-storybook` | Componente React compartido con story por estado y revisión de accesibilidad |
+| `desarrollar-python` | Implementar Python respetando el stack y los contratos; validación y base de herramientas según alcance |
+| `verificar-python` | Revisar Python y comprobar cambios con pruebas proporcionales, ejecución segura y evidencia explícita |
+
+Las dos skills Python se pueden usar por separado. Sus referencias se cargan según el
+cambio; no requieren instalar un checker ni migrar las herramientas del proyecto.
 
 ## Convenciones
 
