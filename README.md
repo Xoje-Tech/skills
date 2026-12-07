@@ -18,14 +18,31 @@ Skills globales de Xoje-Tech. Este repositorio es la **fuente única**: las carp
 
 ## Instalación
 
+Dos usos, cada uno con su herramienta:
+
+| Dónde | Cómo | Por qué |
+| --- | --- | --- |
+| **Proyecto** (repo de equipo) | `apm`, fijada a un commit en `apm.yml` + `apm.lock.yaml` | Reproducible: todo clon y CI usan exactamente la misma versión, y subirla es un diff revisable |
+| **Tu máquina** (global) | `npx skills ... -g` | Cómodo para uso personal; sigue `main` y no queda registrado en ningún repo |
+
+Un proyecto **nunca** depende de la instalación global: si una skill aplica al proyecto, se
+declara en su `apm.yml`:
+
+```yaml
+dependencies:
+  apm:
+    - Xoje-Tech/skills/skills/estandar-proyecto#<sha>
+```
+
+Global, en tu máquina:
+
 ```bash
 npx skills add Xoje-Tech/skills --list            # ver qué expone
 npx skills add Xoje-Tech/skills -g -s '*' -y      # todas, global, con symlinks
-npx skills add Xoje-Tech/skills -s estandar-proyecto -y   # una, en un proyecto
 ```
 
-Un proyecto que gestiona sus skills con `apm` puede fijarla a un commit:
-`Xoje-Tech/skills/skills/estandar-proyecto#<sha>`.
+Si una skill está instalada global y en el proyecto con el mismo nombre, gana la del
+proyecto; borrar la copia global evita avisos de colisión.
 
 ## Qué entra
 
@@ -43,6 +60,9 @@ vive en ese proyecto.
 | `componente-ui-storybook` | Componente React compartido con story por estado y revisión de accesibilidad |
 | `desarrollar-python` | Implementar Python respetando el stack y los contratos; validación y base de herramientas según alcance |
 | `verificar-python` | Revisar Python y comprobar cambios con pruebas proporcionales, ejecución segura y evidencia explícita |
+
+Además se distribuyen cuatro [skills de terceros](#skills-de-terceros) (`create-rule`,
+`deterministify`, `git-commit` y `create-pull-request`).
 
 Las dos skills Python se pueden usar por separado. Sus referencias se cargan según el
 cambio; no requieren instalar un checker ni migrar las herramientas del proyecto.
@@ -88,6 +108,11 @@ Reglas de APM 0.35.0:
   `"$tmp/.agents/skills/<nombre>"`, copiar `"$tmp/apm.lock.yaml"` y correr
   `scripts/check_vendored.py`.
 - `.agents/` y `apm_modules/` están en `.gitignore`: son despliegue y caché de APM.
+
+## Licencia
+
+Las skills propias se publican bajo [MIT](LICENSE). Las de terceros conservan la licencia y la
+autoría que declaran en su origen.
 
 ## Convenciones
 
