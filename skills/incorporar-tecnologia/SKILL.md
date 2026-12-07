@@ -35,7 +35,8 @@ description: Incorpora una tecnología nueva a un proyecto (dependencia, CLI, se
 
 ## Pasos
 
-1. Revisar el inventario de skills y la tabla de `AGENTS.md` del proyecto.
+1. Revisar el inventario de skills y la tabla de `AGENTS.md` del proyecto, y las
+   [fuentes recomendadas](references/fuentes-recomendadas.md) ya revisadas en la organización.
 2. Buscar fuentes en orden oficial primero. Comprobar licencia y que coincida con la versión
    del lockfile.
 3. Resolver el SHA, listar el árbol fijado e inspeccionar cada archivo.
