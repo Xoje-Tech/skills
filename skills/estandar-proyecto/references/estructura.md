@@ -36,6 +36,7 @@ públicos: nada de datos de clientes ni información sensible en ellos.
   externos; un adaptador por tecnología los implementa; la UI consume puertos.
 - La frontera se **comprueba**, no se pide: un test de arquitectura o una regla del linter que
   falla si el núcleo importa el SDK.
+- Detalle, reglas por capa y ejemplo del test: skill `arquitectura-puertos-adaptadores`.
 - En monorepos, un paquete por responsabilidad y un workspace declarado. No crear capas vacías
   "por si acaso".
 
