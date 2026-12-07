@@ -55,9 +55,11 @@ vive en ese proyecto.
 | Skill | Qué resuelve |
 | --- | --- |
 | `estandar-proyecto` | Qué tiene que tener todo repo (estructura, AGENTS.md, ADR, verify igual a CI, hooks, secretos, skills y MCP fijados, entrega) y cómo auditar uno existente |
-| `incorporar-tecnologia` | Sumar una dependencia, servicio, action o MCP: oficial primero, fijado a SHA, con aprobación |
+| `incorporar-tecnologia` | Sumar una dependencia, servicio, action o MCP: oficial primero, fijado a SHA, con aprobación; incluye el catálogo de fuentes ya revisadas |
 | `cambiar-reglas-firestore` | Cambiar `firestore.rules` con test que falla primero, casos obligatorios y auditoría adversarial |
-| `componente-ui-storybook` | Componente de UI compartido (React, HTML de servidor u otro renderer) con story por estado y revisión de accesibilidad |
+| `gestionar-skills-apm` | Skills de un proyecto con APM: fijar a SHA, instalar en un directorio vacío, auditar en copia limpia y escanear con baseline |
+| `arquitectura-puertos-adaptadores` | Dominio aislado de la infraestructura con puertos y adaptadores, y un test que hace cumplir la frontera |
+| `componente-ui-storybook` | Componente React compartido con story por estado y revisión de accesibilidad |
 | `desarrollar-python` | Implementar Python respetando el stack y los contratos; validación y base de herramientas según alcance |
 | `verificar-python` | Revisar Python y comprobar cambios con pruebas proporcionales, ejecución segura y evidencia explícita |
 
