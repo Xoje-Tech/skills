@@ -1,0 +1,4 @@
+# Despliegue y caché de APM: skills de terceros instaladas localmente, no fuente de este repo.
+# Sólo se versionan apm.yml y apm.lock.yaml.
+.agents/
+apm_modules/
