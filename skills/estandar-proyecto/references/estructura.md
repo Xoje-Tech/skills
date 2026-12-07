@@ -16,12 +16,19 @@
 | Ruta | Contenido |
 | --- | --- |
 | `docs/adr/NNNN-titulo.md` | Una decisión por archivo: contexto, decisión, consecuencias. Numeradas, no se reescriben; una decisión nueva reemplaza a la vieja y la enlaza. |
-| `docs/backlog.md` | Lo que falta, en orden. El trabajo de producto arranca desde acá. |
 | `docs/domain/` | Reglas de negocio del modelo, si hay dominio. |
 | `docs/product/` | Visión y capacidades (por ejemplo una por `.feature`), si hay producto. |
 | `docs/config.md` | Variables de entorno, puertos, usuarios de demo. Nunca valores secretos. |
 | `docs/skills.md`, `docs/mcp.md` | Política de fuentes de skills y servidores MCP con sus permisos. |
 | `docs/releases.md` | Cómo se versiona y se publica. |
+
+## Backlog
+
+El backlog son los **issues de GitHub**, no un archivo: cada pedido o bug es un issue con
+criterios de aceptación, creado desde los formularios de `.github/ISSUE_TEMPLATE/`. El orden lo
+da un milestone o un GitHub Project; tipo y área, las labels. El trabajo de producto arranca
+desde un issue: [tarea desde issue](tarea-desde-issue.md). En un repo público los issues son
+públicos: nada de datos de clientes ni información sensible en ellos.
 
 ## Fronteras
 
@@ -34,5 +41,5 @@
 
 ## Trabajo en curso
 
-`odd/tasks/<feature>.md` para features grandes: specs con las palabras exactas del usuario,
-tareas con su commit y un log. Se borra o archiva al cerrar la feature.
+`odd/tasks/<feature>.md` para features grandes: el issue que la origina, specs con las
+palabras exactas del usuario, tareas con su commit y un log. Se borra o archiva al cerrar la feature.

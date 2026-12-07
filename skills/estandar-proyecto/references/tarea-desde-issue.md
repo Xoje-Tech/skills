@@ -1,0 +1,35 @@
+# Tarea desde un issue
+
+Cómo un agente lleva trabajo de producto (una funcionalidad, un formulario, una escritura de
+datos) desde el issue hasta el PR que lo cierra. Mantenimiento (CI, dependencias, docs) no
+necesita issue.
+
+## Reglas
+
+- **Sin issue no hay trabajo de producto.** Si el pedido no coincide con un issue abierto, parar
+  y proponer uno (título, contexto, criterios de aceptación). Crearlo o comentarlo publica:
+  sólo con aprobación del usuario.
+- El issue es la fuente del alcance: lo que no está en sus criterios de aceptación no entra sin
+  confirmación. Si el usuario corrige el alcance en la conversación, proponer actualizar el
+  issue para que no quede desalineado.
+- Una escritura de datos necesita antes su regla de acceso o validación, con test. Si falta,
+  esa regla es la primera tarea.
+- Tests primero, por capa: dominio, después adaptador, después UI. Nunca debilitar un test.
+- Las reglas propias del proyecto (`AGENTS.md`) ganan sobre este flujo.
+
+## Pasos
+
+1. Leer el issue (`gh issue view <n>`, con sus comentarios) y citar sus criterios de
+   aceptación. Confirmar el alcance con el usuario si hay ambigüedad.
+2. Crear la rama `tipo/<n>-slug` desde la rama principal actualizada.
+3. Si el cambio toca datos, ubicar su regla de acceso y sus tests; correrlos.
+4. Por capa: test que falla, implementación mínima, test que pasa.
+5. Correr el comando de verificación completo del proyecto (el mismo que CI).
+6. Actualizar en el mismo PR la documentación que cambió (modelo de dominio, ADR, `AGENTS.md`).
+7. Proponer el PR con `Closes #<n>`, la evidencia de cada criterio de aceptación y lo que quedó
+   fuera. Push y apertura los decide el humano.
+
+## Reporte
+
+Issue, rama, criterios de aceptación cubiertos y pendientes, commits, evidencia de que los
+tests fallaron antes y pasaron después, y resultado de cada comando corrido.
