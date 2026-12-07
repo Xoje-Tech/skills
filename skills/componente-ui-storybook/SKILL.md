@@ -1,18 +1,30 @@
 ---
 name: componente-ui-storybook
-description: Construye o cambia un componente de UI React en la carpeta de componentes del proyecto con su story de Storybook, un estado por story y revisión de accesibilidad. Úsala cuando una pantalla necesita marcado o estilo que ningún componente existente da, o al modificar un componente compartido. Requiere React y Storybook.
+description: Construye o cambia un componente de UI compartido del proyecto con su story de Storybook, un estado por story y revisión de accesibilidad, sea cual sea el renderer (React, Vue, Svelte, web components o HTML generado en el servidor con Storybook `server`). Úsala cuando una pantalla necesita marcado o estilo que ningún componente existente da, o al modificar un componente compartido. Requiere Storybook.
 ---
 
 # Componente de UI con Storybook
 
+## Antes de empezar
+
+Leer `.storybook/main.*` y anotar el `framework`. Cargar la referencia del renderer:
+
+| `framework` | Referencia |
+| --- | --- |
+| `@storybook/react-*`, `@storybook/nextjs*` | [references/react.md](references/react.md) |
+| `@storybook/server-*` (HTML del backend: Jinja, Django, Rails, PHP...) | [references/server.md](references/server.md) |
+| Otro (Vue, Svelte, Angular, web components, HTML) | Seguir las reglas de abajo y las convenciones del componente más parecido |
+
 ## Reglas
 
-- Las pantallas se construyen sólo con los componentes compartidos del proyecto (por ejemplo
-  `src/ui/`). Componente nuevo ⇒ `<nombre>.tsx` más `<nombre>.stories.tsx` al lado.
+- Las pantallas se construyen sólo con los componentes compartidos del proyecto. Componente
+  nuevo ⇒ su archivo de componente más su story, en la ubicación y con el nombre que ya usa
+  el proyecto.
 - Sin estilos sueltos en las pantallas: un aspecto nuevo es una variante del componente.
 - Reutilizar los helpers y las convenciones de estilo existentes. No sumar un framework CSS ni
   un kit de UI sin pasar por `incorporar-tecnologia`.
-- Las pantallas consumen puertos o hooks de datos, nunca un SDK de infraestructura.
+- Las pantallas consumen puertos o datos ya preparados, nunca un SDK de infraestructura.
+- La story renderiza el mismo componente que usa la app, no una copia.
 
 ## Decisiones
 
@@ -34,5 +46,5 @@ description: Construye o cambia un componente de UI React en la carpeta de compo
 
 ## Reporte
 
-Rutas del componente y la story, estados cubiertos, hallazgos de accesibilidad corregidos y el
-resultado de cada comando.
+Renderer, rutas del componente y la story, estados cubiertos, hallazgos de accesibilidad
+corregidos y el resultado de cada comando.
