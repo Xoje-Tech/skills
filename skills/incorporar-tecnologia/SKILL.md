@@ -16,6 +16,9 @@ description: Incorpora una tecnología nueva a un proyecto (dependencia, CLI, se
   `SKILL.md` a mano en la carpeta desplegada ni se edita lo desplegado.
 - Si el gestor puede borrar lo vendorizado al instalar (`apm install` sobre el checkout lo
   hace), instalar en un directorio temporal vacío y copiar de vuelta sólo lo revisado.
+- No desplegar ejecutables de un paquete por defecto: con `apm`, `apm install --no-trust-bin`
+  (en una terminal interactiva, sin ese flag, despliega su `bin/` con sólo un aviso). Confiar
+  en ellos es una aprobación explícita, paquete por paquete.
 - MCP con privilegio mínimo: versión fijada, lista de herramientas permitidas, sólo lectura
   cuando exista, sin herramientas de escritura o despliegue por defecto, sin secretos en el repo.
 

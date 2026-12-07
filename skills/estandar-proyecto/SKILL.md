@@ -24,10 +24,10 @@ proyecto en un ADR.
 
 | Área | Tiene que existir | Detalle |
 | --- | --- | --- |
-| Estructura | `AGENTS.md`, `README.md`, `docs/adr/`, `docs/backlog.md`, fronteras entre capas comprobadas | [estructura](references/estructura.md) |
+| Estructura | `AGENTS.md`, `README.md`, `docs/adr/`, backlog en issues de GitHub con formularios, fronteras entre capas comprobadas | [estructura](references/estructura.md) |
 | Calidad | Un comando `verify` que es exactamente lo que corre CI; hook de pre-commit versionado; escaneo de secretos; cobertura con umbral medido | [calidad y CI](references/calidad-ci.md) |
 | Skills y MCP | Skills por tarea fijadas a commit, fuente propia separada de lo desplegado, chequeo de drift, MCP con permisos mínimos documentados | [skills y MCP](references/skills-mcp.md) |
-| Entrega | Conventional Commits, ramas cortas, PR con plantilla y evidencia, nada de push ni merge sin decisión humana | [entrega](references/entrega.md) |
+| Entrega | Trabajo desde un issue, Conventional Commits, ramas cortas, PR con plantilla, evidencia y `Closes #n`, nada de push ni merge sin decisión humana | [entrega](references/entrega.md), [tarea desde issue](references/tarea-desde-issue.md) |
 
 ## Reglas que no se negocian
 

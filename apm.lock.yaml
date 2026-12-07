@@ -1,0 +1,261 @@
+lockfile_version: '1'
+apm_version: 0.35.0
+dependencies:
+- repo_url: codelytv/agent-harness
+  materialization_repo_url: CodelyTV/agent-harness
+  name: create-pull-request
+  host: github.com
+  resolved_commit: 4ed0d10b27cbb89bb2d39188f3d7f6771ced653c
+  resolved_ref: 4ed0d10b27cbb89bb2d39188f3d7f6771ced653c
+  version: unknown
+  virtual_path: .agents/skills/create-pull-request
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/create-pull-request
+  - .agents/skills/create-pull-request/SKILL.md
+  - .agents/skills/create-pull-request/references/architecture-diagrams.md
+  - .agents/skills/create-pull-request/references/pull-request-template.md
+  - .agents/skills/create-pull-request/references/ste100.md
+  - .agents/skills/create-pull-request/references/video-recording.md
+  deployed_file_hashes:
+    .agents/skills/create-pull-request/SKILL.md: sha256:e4699afa7e7ef033c71cd229c248626a7503bbb8ad4e4bef82ae1a60236b0be2
+    .agents/skills/create-pull-request/references/architecture-diagrams.md: sha256:4a5834654b1d597431996399602f0f094016f959ae76aff97fb7b3bb1ad71a50
+    .agents/skills/create-pull-request/references/pull-request-template.md: sha256:d58122a574ca6b48d8d8a330734c41f643b2c801a8d6616168e7469a725ed1d7
+    .agents/skills/create-pull-request/references/ste100.md: sha256:a93e9074ca60751494bcc172a1b75a6da7cf3c81b0405c40794bbd7b4092df50
+    .agents/skills/create-pull-request/references/video-recording.md: sha256:e83d2061bad90546dd7cbda236f19c389b6deed042e39a8fe19061906078c1a2
+  content_hash: sha256:54ffc9e81616d56d85da0754663e5093aaddb0d4e54ff38cc9ac63bc8f38da9d
+- repo_url: codelytv/agent-harness
+  materialization_repo_url: CodelyTV/agent-harness
+  name: create-rule
+  host: github.com
+  resolved_commit: 4ed0d10b27cbb89bb2d39188f3d7f6771ced653c
+  resolved_ref: 4ed0d10b27cbb89bb2d39188f3d7f6771ced653c
+  version: unknown
+  virtual_path: .agents/skills/create-rule
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/create-rule
+  - .agents/skills/create-rule/SKILL.md
+  - .agents/skills/create-rule/references/new-tool.md
+  deployed_file_hashes:
+    .agents/skills/create-rule/SKILL.md: sha256:5bd3af91f76cac0695c3b7fd1dd7752362e6d536e7e4a750cccbd61c1f3413ee
+    .agents/skills/create-rule/references/new-tool.md: sha256:8acc34d3f0b704bb4a11f63e1b3d343ea49b4a5328824e28776add98497045e2
+  content_hash: sha256:92ff40e8da3cc67739e15ea55a26c7d0a6cff074a48ff4fe084e4ca8d0120446
+- repo_url: codelytv/agent-harness
+  materialization_repo_url: CodelyTV/agent-harness
+  name: deterministify
+  host: github.com
+  resolved_commit: 4ed0d10b27cbb89bb2d39188f3d7f6771ced653c
+  resolved_ref: 4ed0d10b27cbb89bb2d39188f3d7f6771ced653c
+  version: unknown
+  virtual_path: .agents/skills/deterministify
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/deterministify
+  - .agents/skills/deterministify/SKILL.md
+  - .agents/skills/deterministify/references/ask.md
+  - .agents/skills/deterministify/references/docs.md
+  - .agents/skills/deterministify/references/document.md
+  - .agents/skills/deterministify/references/new-tool.md
+  - .agents/skills/deterministify/references/patterns.md
+  deployed_file_hashes:
+    .agents/skills/deterministify/SKILL.md: sha256:27ab0d06cddcea61ca43d0aaf2815bab6c3263fe120e140c5d6583cc36fbc674
+    .agents/skills/deterministify/references/ask.md: sha256:d9bb7902eb3f38459895a01c15403529119b45581c97b553864f17681ec30cef
+    .agents/skills/deterministify/references/docs.md: sha256:d1555637f5a0b123b3bd79742c5b5b7277ab11c6d656dbab6954b6f8f42dd79a
+    .agents/skills/deterministify/references/document.md: sha256:6a59e2d961c7b0c4d341722e279f1fd4933d3bb030b6a732705e617c6df0cd89
+    .agents/skills/deterministify/references/new-tool.md: sha256:bacfb0af91186b8600c89c3f27a5ed641099fc2c3d3bfe1ca19f1898e07f356a
+    .agents/skills/deterministify/references/patterns.md: sha256:63c0893e5a2755ca6878b47e4e9f528524761133cb8f27fd6b68484078783d0f
+  content_hash: sha256:2dc6d75e2b25cc4d716fb490a24a8e2474d4fc98133c96bce05c96afd1d7caca
+- repo_url: codelytv/agent-harness
+  materialization_repo_url: CodelyTV/agent-harness
+  name: git-commit
+  host: github.com
+  resolved_commit: 4ed0d10b27cbb89bb2d39188f3d7f6771ced653c
+  resolved_ref: 4ed0d10b27cbb89bb2d39188f3d7f6771ced653c
+  version: unknown
+  virtual_path: .agents/skills/git-commit
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/git-commit
+  - .agents/skills/git-commit/SKILL.md
+  - .agents/skills/git-commit/references/commit-messages.md
+  deployed_file_hashes:
+    .agents/skills/git-commit/SKILL.md: sha256:8e70811f3b76b2e25c0950d57293afbaed1fcce1f1db0c65407665c22980dca7
+    .agents/skills/git-commit/references/commit-messages.md: sha256:7474b7ea9ed72bdc8a246cdd6a82affe8247297e7d3eb84b5666489317f0f4e3
+  content_hash: sha256:b15bfd363cef5ebbd21e5031e0876d4ea887b1121be511143b3a0a748af3ff71
+deployments:
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/create-pull-request
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/create-pull-request
+  active_owner: codelytv/agent-harness/.agents/skills/create-pull-request
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/create-pull-request/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/create-pull-request
+  active_owner: codelytv/agent-harness/.agents/skills/create-pull-request
+  content_hash: sha256:e4699afa7e7ef033c71cd229c248626a7503bbb8ad4e4bef82ae1a60236b0be2
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/create-pull-request/references/architecture-diagrams.md
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/create-pull-request
+  active_owner: codelytv/agent-harness/.agents/skills/create-pull-request
+  content_hash: sha256:4a5834654b1d597431996399602f0f094016f959ae76aff97fb7b3bb1ad71a50
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/create-pull-request/references/pull-request-template.md
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/create-pull-request
+  active_owner: codelytv/agent-harness/.agents/skills/create-pull-request
+  content_hash: sha256:d58122a574ca6b48d8d8a330734c41f643b2c801a8d6616168e7469a725ed1d7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/create-pull-request/references/ste100.md
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/create-pull-request
+  active_owner: codelytv/agent-harness/.agents/skills/create-pull-request
+  content_hash: sha256:a93e9074ca60751494bcc172a1b75a6da7cf3c81b0405c40794bbd7b4092df50
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/create-pull-request/references/video-recording.md
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/create-pull-request
+  active_owner: codelytv/agent-harness/.agents/skills/create-pull-request
+  content_hash: sha256:e83d2061bad90546dd7cbda236f19c389b6deed042e39a8fe19061906078c1a2
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/create-rule
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/create-rule
+  active_owner: codelytv/agent-harness/.agents/skills/create-rule
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/create-rule/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/create-rule
+  active_owner: codelytv/agent-harness/.agents/skills/create-rule
+  content_hash: sha256:5bd3af91f76cac0695c3b7fd1dd7752362e6d536e7e4a750cccbd61c1f3413ee
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/create-rule/references/new-tool.md
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/create-rule
+  active_owner: codelytv/agent-harness/.agents/skills/create-rule
+  content_hash: sha256:8acc34d3f0b704bb4a11f63e1b3d343ea49b4a5328824e28776add98497045e2
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/deterministify
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/deterministify
+  active_owner: codelytv/agent-harness/.agents/skills/deterministify
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/deterministify/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/deterministify
+  active_owner: codelytv/agent-harness/.agents/skills/deterministify
+  content_hash: sha256:27ab0d06cddcea61ca43d0aaf2815bab6c3263fe120e140c5d6583cc36fbc674
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/deterministify/references/ask.md
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/deterministify
+  active_owner: codelytv/agent-harness/.agents/skills/deterministify
+  content_hash: sha256:d9bb7902eb3f38459895a01c15403529119b45581c97b553864f17681ec30cef
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/deterministify/references/docs.md
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/deterministify
+  active_owner: codelytv/agent-harness/.agents/skills/deterministify
+  content_hash: sha256:d1555637f5a0b123b3bd79742c5b5b7277ab11c6d656dbab6954b6f8f42dd79a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/deterministify/references/document.md
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/deterministify
+  active_owner: codelytv/agent-harness/.agents/skills/deterministify
+  content_hash: sha256:6a59e2d961c7b0c4d341722e279f1fd4933d3bb030b6a732705e617c6df0cd89
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/deterministify/references/new-tool.md
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/deterministify
+  active_owner: codelytv/agent-harness/.agents/skills/deterministify
+  content_hash: sha256:bacfb0af91186b8600c89c3f27a5ed641099fc2c3d3bfe1ca19f1898e07f356a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/deterministify/references/patterns.md
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/deterministify
+  active_owner: codelytv/agent-harness/.agents/skills/deterministify
+  content_hash: sha256:63c0893e5a2755ca6878b47e4e9f528524761133cb8f27fd6b68484078783d0f
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/git-commit
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/git-commit
+  active_owner: codelytv/agent-harness/.agents/skills/git-commit
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/git-commit/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/git-commit
+  active_owner: codelytv/agent-harness/.agents/skills/git-commit
+  content_hash: sha256:8e70811f3b76b2e25c0950d57293afbaed1fcce1f1db0c65407665c22980dca7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/git-commit/references/commit-messages.md
+  runtime: null
+  scope: project
+  owners:
+  - codelytv/agent-harness/.agents/skills/git-commit
+  active_owner: codelytv/agent-harness/.agents/skills/git-commit
+  content_hash: sha256:7474b7ea9ed72bdc8a246cdd6a82affe8247297e7d3eb84b5666489317f0f4e3

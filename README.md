@@ -5,9 +5,12 @@ Skills globales de Xoje-Tech. Este repositorio es la **fuente única**: las carp
 
 ## Regla principal
 
-1. Editar `skills/<nombre>/`.
-2. Ejecutar `python3 scripts/check_links.py` (0 enlaces rotos) y
-   `python3 scripts/check_public.py --history` (0 hallazgos).
+1. Editar `skills/<nombre>/`, salvo las [skills de terceros](#skills-de-terceros), que no se
+   editan.
+2. Ejecutar `python3 scripts/check_links.py` (0 enlaces rotos),
+   `python3 scripts/check_vendored.py` (0 diferencias),
+   `python3 scripts/check_public.py --history` (0 hallazgos) y
+   `python3 -m unittest discover -s tests` (tests de esos controles).
 3. Commit convencional (`feat(<skill>): ...`) en una rama y PR.
 4. Después del merge, propagar con `npx skills update -g`. Si `update` no refleja el
    cambio en un repo privado, `npx skills add Xoje-Tech/skills -g -s '*' -y` reescribe la
@@ -27,7 +30,7 @@ Un proyecto que gestiona sus skills con `apm` puede fijarla a un commit:
 ## Qué entra
 
 Sólo skills **autocontenidas**: todos sus enlaces relativos resuelven dentro de este repo
-(`scripts/check_links.py` lo comprueba). Si una skill necesita datos de un proyecto concreto,
+(`scripts/check_links.py` lo comprueba en las propias; las de terceros se verifican por hash). Si una skill necesita datos de un proyecto concreto,
 vive en ese proyecto.
 
 ## Contenido
@@ -38,6 +41,53 @@ vive en ese proyecto.
 | `incorporar-tecnologia` | Sumar una dependencia, servicio, action o MCP: oficial primero, fijado a SHA, con aprobación |
 | `cambiar-reglas-firestore` | Cambiar `firestore.rules` con test que falla primero, casos obligatorios y auditoría adversarial |
 | `componente-ui-storybook` | Componente React compartido con story por estado y revisión de accesibilidad |
+| `desarrollar-python` | Implementar Python respetando el stack y los contratos; validación y base de herramientas según alcance |
+| `verificar-python` | Revisar Python y comprobar cambios con pruebas proporcionales, ejecución segura y evidencia explícita |
+
+Las dos skills Python se pueden usar por separado. Sus referencias se cargan según el
+cambio; no requieren instalar un checker ni migrar las herramientas del proyecto.
+
+## Skills de terceros
+
+Este repo también distribuye skills de terceros, para instalarlas junto con las propias.
+Se declaran en `apm.yml`, fijadas a SHA; `apm.lock.yaml` registra el hash de cada archivo.
+Se copian **sin cambios** a `skills/<nombre>/` y `scripts/check_vendored.py` comprueba que
+coinciden byte a byte con el lock. No se editan: una diferencia es un fallo. Están en inglés,
+como en su origen.
+
+| Skill | Origen | Cuándo aplica |
+| --- | --- | --- |
+| `create-rule` | `CodelyTV/agent-harness` | Tras una corrección o convención nueva: convertirla en una comprobación que falle |
+| `deterministify` | `CodelyTV/agent-harness` | Sólo a pedido: pasar convenciones escritas del repo a reglas |
+| `git-commit` | `CodelyTV/agent-harness` | Al commitear: Conventional Commits y atribución |
+| `create-pull-request` | `CodelyTV/agent-harness` | Al abrir un PR: plantilla y evidencia; enlaza una referencia de `git-commit` |
+
+El repo de origen no tiene `LICENSE`; cada `SKILL.md` declara MIT y autoría de Codely en su
+frontmatter, que se conserva intacto. Si una de estas skills contradice `AGENTS.md`, gana
+`AGENTS.md`.
+
+Excepciones en los controles, sólo para este material:
+
+- `check_links.py` omite las skills listadas en `apm.lock.yaml`: contienen enlaces de ejemplo
+  (`](link)`, capturas en `/var/folders/`) que no son enlaces reales.
+- `check_public.py` admite en el contenido, no como identidad de commit, cuatro emails exactos
+  no personales: el soporte de Codely y los co-autores de herramientas de `git-commit`.
+
+Reglas de APM 0.35.0:
+
+- **Nunca `apm install` sobre el checkout** ni con `--force`: puede borrar lo desplegado y salir
+  con código cero. Instalar en un directorio vacío y copiar de vuelta sólo lo revisado:
+
+  ```bash
+  tmp=$(mktemp -d) && cp apm.yml apm.lock.yaml "$tmp" && (cd "$tmp" && git init -q && apm install --frozen)
+  python3 scripts/check_vendored.py   # las copias de skills/ coinciden con el lock
+  ```
+
+- Para agregar una skill o cambiar un pin: editar `apm.yml`, instalar en un directorio vacío
+  sin `--frozen`, revisar el árbol nuevo, reemplazar `skills/<nombre>/` por
+  `"$tmp/.agents/skills/<nombre>"`, copiar `"$tmp/apm.lock.yaml"` y correr
+  `scripts/check_vendored.py`.
+- `.agents/` y `apm_modules/` están en `.gitignore`: son despliegue y caché de APM.
 
 ## Convenciones
 
