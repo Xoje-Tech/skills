@@ -83,9 +83,13 @@ como en su origen.
 | `deterministify` | `CodelyTV/agent-harness` | Sólo a pedido: pasar convenciones escritas del repo a reglas |
 | `git-commit` | `CodelyTV/agent-harness` | Al commitear: Conventional Commits y atribución |
 | `create-pull-request` | `CodelyTV/agent-harness` | Al abrir un PR: plantilla y evidencia; enlaza una referencia de `git-commit` |
+| `docker-compose-patterns` | `docker/skills` (oficial) | Al crear o cambiar archivos Compose |
+| `terraform-test` | `hashicorp/agent-skills` (oficial) | Al escribir o correr `.tftest.hcl`; en OpenTofu prevalece su documentación |
+| `tailscale` | `tailscale/tailscale-skill` (oficial) | Al consultar o configurar Tailscale; trae tokens de ejemplo que un escáner de secretos marca |
 
-El repo de origen no tiene `LICENSE`; cada `SKILL.md` declara MIT y autoría de Codely en su
-frontmatter, que se conserva intacto. Si una de estas skills contradice `AGENTS.md`, gana
+Las de Codely: el repo de origen no tiene `LICENSE`; cada `SKILL.md` declara MIT y autoría de
+Codely en su frontmatter, que se conserva intacto. Las oficiales de Docker (Apache-2.0),
+HashiCorp (MPL-2.0) y Tailscale (BSD-3-Clause) conservan la licencia de su repo. Si una de estas skills contradice `AGENTS.md`, gana
 `AGENTS.md`.
 
 Excepciones en los controles, sólo para este material:
