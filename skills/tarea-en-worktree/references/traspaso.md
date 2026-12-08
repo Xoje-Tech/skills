@@ -28,5 +28,10 @@ estandar-proyecto, y el AGENTS.md del proyecto, que gana ante cualquier diferenc
 4. Pará cuando esté listo para merge y reportá: URL del PR, estado de los checks, criterios
    cubiertos y pendientes. No mergees.
 
-Si algo pide salir del alcance del issue, no lo implementes: proponé actualizar el issue.
+Alcance estricto: implementá sólo lo que piden los criterios de aceptación.
+- Una mejora o funcionalidad extra que te parezca valiosa: no la implementes; proponémela
+  (qué, por qué, costo) y seguí con el resto.
+- Un fallo que el issue no cubre o un issue mal definido: pará esa parte y preguntame; no lo
+  interpretes ni lo completes por tu cuenta.
+- En el reporte final, listá cualquier cambio que no salga de un criterio.
 ```

@@ -21,6 +21,8 @@ El worker es siempre pi.
 ## Reglas
 
 - **Un issue = un worktree = una rama = un PR.** Si el alcance pide dos PRs, son dos issues.
+- **Sólo lo que piden los criterios de aceptación.** Nada de funcionalidad, refactor ni mejora
+  que el issue no pida, aunque parezca útil o pequeña. Ver "Fuera del alcance" en Worker.
 - **Sin issue aprobado no hay trabajo.** Mantenimiento (CI, dependencias, docs) puede ir sin
   issue, como en [tarea desde issue](../estandar-proyecto/references/tarea-desde-issue.md);
   igual va en su worktree y su PR.
@@ -94,5 +96,14 @@ El worker es siempre pi.
      hace falta (`--force-with-lease`), nunca sobre ramas compartidas.
 4. **Parar en "listo para merge"** y reportar al orquestador: URL del PR, estado de los checks
    y criterios cubiertos y pendientes. Nunca mergear.
-5. Si el alcance cambia (un comentario pide algo que el issue no incluye), no implementarlo:
-   proponer al orquestador o al humano actualizar el issue o abrir otro.
+5. **Fuera del alcance.** El worker no decide ampliar el issue; según el caso:
+   - **Una mejora o funcionalidad extra que parece valiosa:** no implementarla. Proponerla al
+     orquestador (qué, por qué, costo); el orquestador y el humano la evalúan y, si va, es otro
+     issue. Seguir con el resto mientras tanto.
+   - **Un fallo que el issue no cubre, o un issue mal definido** (criterios contradictorios,
+     incompletos, imposibles o que exigen decidir algo no escrito): **parar** esa parte y
+     preguntar al orquestador, que lo lleva a quien creó el issue para que lo corrija. No
+     interpretar ni completar el issue por cuenta propia.
+   - Un comentario de revisión que pide algo fuera del issue: igual que una mejora extra.
+   En el reporte final, listar cualquier cambio que no salga de un criterio; si existe, el
+   orquestador lo trata como hallazgo antes de pedir el merge.
