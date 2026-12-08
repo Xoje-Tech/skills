@@ -12,6 +12,11 @@ Criterios de aceptación (del issue):
 
 Fuera de alcance: <lo que el issue excluye>.
 
+Autorización: el humano aprobó este lanzamiento. Estás autorizado a commitear, pushear esta
+rama, abrir el PR y corregirlo hasta que quede listo para merge, sin pedir permiso para eso.
+Sólo el merge queda fuera. No termines tu turno hasta reportar "listo para merge" o una
+decisión que sólo el humano puede tomar (dila de forma explícita).
+
 Seguí la skill tarea-en-worktree (rol worker), que aplica tarea-desde-issue de
 estandar-proyecto, y el AGENTS.md del proyecto, que gana ante cualquier diferencia.
 
