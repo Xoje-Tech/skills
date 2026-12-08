@@ -10,7 +10,7 @@ necesita issue.
   y proponer uno (título, contexto, criterios de aceptación). Crearlo o comentarlo publica:
   sólo con aprobación del usuario. Push y apertura del PR también son del humano, salvo cuando
   la tarea la lanzó la skill [tarea en worktree](../../tarea-en-worktree/SKILL.md) con el
-  issue aprobado (paso 7). El merge es siempre del humano.
+  issue aprobado (paso 7). El merge lo decide el humano; con su aprobación lo ejecuta el orquestador.
 - El issue es la fuente del alcance: lo que no está en sus criterios de aceptación no entra sin
   confirmación. Si el usuario corrige el alcance en la conversación, proponer actualizar el
   issue para que no quede desalineado.
@@ -32,7 +32,7 @@ necesita issue.
    fuera. Push y apertura los decide el humano. Excepción: si la tarea la lanzó la skill
    [tarea en worktree](../../tarea-en-worktree/SKILL.md) con el issue aprobado, el worker
    abre el PR y lo mantiene en verde (checks y comentarios de revisión) hasta que queda listo
-   para merge. El merge sigue siendo del humano.
+   para merge. El merge lo decide el humano (con su aprobación lo ejecuta el orquestador).
 
 ## Reporte
 

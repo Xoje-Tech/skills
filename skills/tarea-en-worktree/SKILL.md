@@ -1,19 +1,19 @@
 ---
 name: tarea-en-worktree
-description: Flujo por defecto para cualquier tarea en Orca. El orquestador (la sesión actual) toma o redacta un issue de GitHub, pide aprobación humana para crearlo y para lanzar el worker, y crea un worktree de Orca con pi como worker; pi resuelve el issue, abre el PR y lo cuida hasta que queda listo para merge. Úsala al recibir cualquier tarea en un repo gestionado con Orca, al lanzar un worker sobre un issue o al trabajar como ese worker; el merge siempre es del humano.
+description: Flujo por defecto para cualquier tarea en Orca. El orquestador (la sesión actual) toma o redacta un issue de GitHub, pide aprobación humana para crearlo, para lanzar el worker y para mergear, y crea un worktree de Orca con pi como worker; pi resuelve el issue, abre el PR y lo cuida hasta que queda listo para merge. Úsala al recibir cualquier tarea en un repo gestionado con Orca, al lanzar un worker sobre un issue o al trabajar como ese worker; el merge se hace sólo con aprobación explícita del humano.
 ---
 
 # Tarea en worktree
 
 Toda tarea sigue el mismo camino: **issue aprobado → worktree de Orca → pi resuelve → PR
-listo para merge → el humano mergea**. El trabajo queda declarado en el issue, aislado en
+listo para merge → el humano aprueba → el orquestador mergea y limpia**. El trabajo queda declarado en el issue, aislado en
 su rama y revisable en su PR.
 
 ## Roles
 
 | Rol | Quién | Hace | No hace |
 | --- | --- | --- | --- |
-| Orquestador | La sesión actual | Encuentra o redacta el issue, pide las dos aprobaciones, lanza el worker, sigue el PR y reporta | Implementar la tarea, mergear |
+| Orquestador | La sesión actual | Encuentra o redacta el issue, pide las dos aprobaciones, lanza el worker, sigue el PR, mergea con aprobación y borra el worktree | Implementar la tarea, mergear sin aprobación |
 | Worker | pi, en un worktree de Orca | Resuelve el issue, abre el PR, lo mantiene en verde y responde la revisión | Ampliar el alcance por su cuenta, mergear |
 
 El worker es siempre pi.
@@ -24,10 +24,10 @@ El worker es siempre pi.
 - **Sin issue aprobado no hay trabajo.** Mantenimiento (CI, dependencias, docs) puede ir sin
   issue, como en [tarea desde issue](../estandar-proyecto/references/tarea-desde-issue.md);
   igual va en su worktree y su PR.
-- **Dos aprobaciones humanas explícitas:** antes de crear el issue y antes de lanzar el worker.
-  Un "sí" a una no vale por la otra.
-- **El merge es siempre del humano.** Ni el orquestador ni el worker mergean, aunque los checks
-  pasen.
+- **Tres aprobaciones humanas explícitas:** antes de crear el issue, antes de lanzar el worker y
+  antes de mergear. Un "sí" a una no vale por otra.
+- **Merge sólo con aprobación.** El worker nunca mergea; el orquestador mergea y borra el
+  worktree únicamente después de que el humano lo apruebe para ese PR, aunque los checks pasen.
 - **Flags de Orca comprobados, nunca adivinados:** `orca worktree create --help` y la guía de
   la versión instalada, `orca skills get orchestration` (o las skills `orca-cli` y
   `orchestration`).
@@ -61,7 +61,14 @@ El worker es siempre pi.
    shell, corregir y relanzar; no reportar el lanzamiento hasta verlo.
 5. **Seguimiento.** Reportar al humano el worktree, la rama y el issue; cuando el worker
    avise, el enlace del PR, el estado de los checks y los criterios cubiertos y pendientes.
-   No mergear.
+6. **Tercera aprobación y cierre.** Con el PR listo para merge, pedir aprobación para mergearlo
+   y **parar**. Con el "sí":
+   - `gh pr merge <pr>` con el método que use el repo (mirar los merges anteriores); sin
+     `--admin` ni saltarse protecciones.
+   - Confirmar `MERGED` (`gh pr view <pr> --json state`) y que el issue se cerró.
+   - `orca worktree rm` del worktree de la tarea (comprobar flags con `--help`) y borrar la
+     rama remota si el repo no lo hace solo; borrar también el archivo de traspaso.
+   - Actualizar la rama base local del worktree principal (`git pull --ff-only`) y reportar.
 
 ## Worker
 
