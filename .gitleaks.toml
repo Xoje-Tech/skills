@@ -1,0 +1,25 @@
+# Gitleaks configuration: default ruleset plus narrowly scoped allowlists.
+# Every allowlist entry must name the reviewed findings, the reason and the date.
+# Syntax: gitleaks >= 8.25 ([[allowlists]] with targetRules/condition).
+
+[extend]
+useDefault = true
+
+# Reviewed 2026-12-08: official Tailscale agent skill
+# (tailscale/tailscale-skill@4f05d35, vendored into skills/tailscale/).
+# 12 curl-auth-user findings in references/api.md (11) and
+# references/device-management.md (1). All are documentation placeholders:
+# the "$TOKEN:" shell variable and the literal example "tskey-api-xxxxx:".
+# No real credential. Scoped with AND: only this rule, only these two files,
+# only these exact placeholder secrets; any other value still fails.
+[[allowlists]]
+description = "Tailscale skill docs: curl -u placeholder tokens (reviewed 2026-12-08)"
+targetRules = ["curl-auth-user"]
+condition = "AND"
+paths = [
+  '''^skills/tailscale/references/(api|device-management)\.md$''',
+]
+regexes = [
+  '''^"\$TOKEN:"$''',
+  '''^"tskey-api-x+:"$''',
+]
