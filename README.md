@@ -55,7 +55,7 @@ vive en ese proyecto.
 | Skill | Qué resuelve |
 | --- | --- |
 | `estandar-proyecto` | Qué tiene que tener todo repo (estructura, AGENTS.md, ADR, verify igual a CI, hooks, secretos, skills y MCP fijados, entrega) y cómo auditar uno existente |
-| `tarea-en-worktree` | Flujo por defecto en Orca: issue aprobado, worktree con pi como worker, PR cuidado hasta quedar listo para merge; el merge es del humano |
+| `tarea-en-worktree` | Flujo por defecto en Orca: issue aprobado, worktree con pi como worker, PR cuidado hasta quedar listo para merge; el orquestador mergea y borra el worktree con aprobación del humano |
 | `incorporar-tecnologia` | Sumar una dependencia, servicio, action o MCP: oficial primero, fijado a SHA, con aprobación; incluye el catálogo de fuentes ya revisadas |
 | `cambiar-reglas-firestore` | Cambiar `firestore.rules` con test que falla primero, casos obligatorios y auditoría adversarial |
 | `gestionar-skills-apm` | Skills de un proyecto con APM: fijar a SHA, instalar en un directorio vacío, auditar en copia limpia y escanear con baseline |
