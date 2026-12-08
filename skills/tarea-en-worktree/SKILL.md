@@ -41,16 +41,25 @@ El worker es siempre pi.
    `gh issue create --title "<título>" --body-file <archivo>`.
 2. **Segunda aprobación.** Mostrar el comando de lanzamiento completo (issue, rama, prompt de
    traspaso) y **parar** hasta que el humano apruebe lanzarlo.
-3. **Worktree y worker en un solo comando**, con el prompt de [traspaso](references/traspaso.md):
+3. **Worktree y worker.** Escribir el [traspaso](references/traspaso.md) en un archivo
+   temporal fuera del repo y pasárselo a pi como archivo, nunca como texto en `--prompt`:
+   Orca escribe el comando en el shell de la terminal (fish, zsh…) y caracteres como
+   `(`, `$` o comillas lo rompen antes de que pi arranque.
 
    ```bash
    orca worktree create --repo path:<repo> --name <n>-<slug> \
-     --branch <tipo>/<n>-<slug> --issue <n> --agent pi --prompt "<traspaso>"
+     --branch <tipo>/<n>-<slug> --issue <n> --json
+   orca terminal list --json   # handle de la terminal de ese worktree
+   orca terminal send --terminal <handle> --text "pi @<archivo-traspaso>" --enter
    ```
 
    `<tipo>` es el de Conventional Commits (`feat`, `fix`, `docs`, `ci`…). Sin
    `--base-branch`, Orca parte de la rama base del repo.
-4. **Seguimiento.** Reportar al humano el worktree, la rama y el issue; cuando el worker
+4. **Confirmar el arranque.** El `ok` de Orca sólo dice que entregó el comando. Leer la
+   terminal del worktree (`orca terminal list` y `orca terminal read --terminal <handle>
+   --screen`) y comprobar que pi está trabajando en la rama correcta. Si hay un error de
+   shell, corregir y relanzar; no reportar el lanzamiento hasta verlo.
+5. **Seguimiento.** Reportar al humano el worktree, la rama y el issue; cuando el worker
    avise, el enlace del PR, el estado de los checks y los criterios cubiertos y pendientes.
    No mergear.
 
