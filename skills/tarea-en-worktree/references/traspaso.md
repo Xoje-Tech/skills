@@ -1,0 +1,27 @@
+# Prompt de traspaso al worker
+
+El orquestador completa esta plantilla y la pasa en `--prompt`. Los criterios de aceptación
+se copian del issue tal cual, sin resumirlos.
+
+```text
+Sos el worker del issue #<n> (<título>) en este worktree, rama <tipo>/<n>-<slug>.
+
+Criterios de aceptación (del issue):
+- <criterio 1>
+- <criterio 2>
+
+Fuera de alcance: <lo que el issue excluye>.
+
+Seguí la skill tarea-en-worktree (rol worker), que aplica tarea-desde-issue de
+estandar-proyecto, y el AGENTS.md del proyecto, que gana ante cualquier diferencia.
+
+1. Leé el issue con `gh issue view <n> --comments` y resolvelo con tests primero y la
+   verificación completa del proyecto.
+2. Abrí el PR con `gh pr create`: `Closes #<n>`, evidencia por criterio y lo que quedó fuera.
+3. Cuidá el PR: `gh pr checks --watch`, corregí fallos y respondé los comentarios de
+   revisión dentro del alcance. Sin debilitar controles ni `--no-verify`.
+4. Pará cuando esté listo para merge y reportá: URL del PR, estado de los checks, criterios
+   cubiertos y pendientes. No mergees.
+
+Si algo pide salir del alcance del issue, no lo implementes: proponé actualizar el issue.
+```
