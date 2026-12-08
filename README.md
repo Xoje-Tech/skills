@@ -96,8 +96,9 @@ Excepciones en los controles, sólo para este material:
 
 - `check_links.py` omite las skills listadas en `apm.lock.yaml`: contienen enlaces de ejemplo
   (`](link)`, capturas en `/var/folders/`) que no son enlaces reales.
-- `check_public.py` admite en el contenido, no como identidad de commit, cuatro emails exactos
-  no personales: el soporte de Codely y los co-autores de herramientas de `git-commit`.
+- `check_public.py` admite en el contenido, no como identidad de commit, emails exactos
+  no personales: el soporte de Codely, los co-autores de herramientas de `git-commit` y las
+  identidades de ejemplo (`alice@example.com`, etc.) de la documentación de `tailscale`.
 
 Reglas de APM 0.35.0:
 

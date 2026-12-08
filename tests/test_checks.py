@@ -175,6 +175,8 @@ class CheckPublicTest(unittest.TestCase):
             "copilot@github.com",
             "codex@openai.com",
             "noreply@anthropic.com",
+            "alice@example.com",
+            "pass@prod-db.example.ts.net",
         ):
             self.assertEqual(check_public.scan_text(f"contact {email}"), [], email)
 
