@@ -18,4 +18,13 @@ dependencies:
     - CodelyTV/agent-harness/.agents/skills/deterministify#4ed0d10b27cbb89bb2d39188f3d7f6771ced653c
     - CodelyTV/agent-harness/.agents/skills/create-pull-request#4ed0d10b27cbb89bb2d39188f3d7f6771ced653c
     - CodelyTV/agent-harness/.agents/skills/git-commit#4ed0d10b27cbb89bb2d39188f3d7f6771ced653c
+    # docker/skills (oficial, Apache-2.0): Markdown y YAML de ejemplo; scripts/verify-compose.sh
+    # (sólo `docker compose config --quiet`) se distribuye pero no se ejecuta.
+    - docker/skills/skills/docker-compose-patterns#7235e274522cfdb67a8bfc5df88f1b0e5aa511ed
+    # hashicorp/agent-skills (oficial, MPL-2.0): sólo Markdown. Escrita para Terraform; en
+    # proyectos OpenTofu prevalece la documentación oficial de OpenTofu.
+    - hashicorp/agent-skills/plugins/terraform/skills/terraform-test#5e30fa5c867ba6777c37e4206babfd08049c396f
+    # tailscale/tailscale-skill (oficial, BSD-3-Clause): sólo Markdown. Trae ejemplos
+    # `curl -u "$TOKEN:"` y `tskey-api-xxxxx` que los escáneres de secretos marcan.
+    - tailscale/tailscale-skill/skills/tailscale#4f05d353efc56962546aa26ccc59bb08ca699ad1
   mcp: []
