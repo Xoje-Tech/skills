@@ -58,6 +58,7 @@ vive en ese proyecto.
 | `incorporar-tecnologia` | Sumar una dependencia, servicio, action o MCP: oficial primero, fijado a SHA, con aprobación; incluye el catálogo de fuentes ya revisadas |
 | `cambiar-reglas-firestore` | Cambiar `firestore.rules` con test que falla primero, casos obligatorios y auditoría adversarial |
 | `gestionar-skills-apm` | Skills de un proyecto con APM: fijar a SHA, instalar en un directorio vacío, auditar en copia limpia y escanear con baseline |
+| `glitchtip-self-hosting` | Levantar, configurar y actualizar GlitchTip propio con Docker Compose y PostgreSQL (incluye el paso de 6.x a 7.x) |
 | `arquitectura-puertos-adaptadores` | Dominio aislado de la infraestructura con puertos y adaptadores, y un test que hace cumplir la frontera |
 | `componente-ui-storybook` | Componente React compartido con story por estado y revisión de accesibilidad |
 | `desarrollar-python` | Implementar Python respetando el stack y los contratos; validación y base de herramientas según alcance |
@@ -96,8 +97,9 @@ Excepciones en los controles, sólo para este material:
 
 - `check_links.py` omite las skills listadas en `apm.lock.yaml`: contienen enlaces de ejemplo
   (`](link)`, capturas en `/var/folders/`) que no son enlaces reales.
-- `check_public.py` admite en el contenido, no como identidad de commit, cuatro emails exactos
-  no personales: el soporte de Codely y los co-autores de herramientas de `git-commit`.
+- `check_public.py` admite en el contenido, no como identidad de commit, emails exactos
+  no personales: el soporte de Codely, los co-autores de herramientas de `git-commit` y las
+  identidades de ejemplo (`alice@example.com`, etc.) de la documentación de `tailscale`.
 
 Reglas de APM 0.35.0:
 

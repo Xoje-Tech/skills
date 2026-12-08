@@ -47,6 +47,12 @@ CONTENT_ONLY_EMAILS = frozenset(
         "cursoragent@cursor.com",
         "copilot@github.com",
         "codex@openai.com",
+        # Placeholder identities in the vendored tailscale skill's docs.
+        "alice@example.com",
+        "bob@example.com",
+        "carol@example.com",
+        "security-team@example.com",
+        "pass@prod-db.example.ts.net",
     }
 )
 HOME_PATH = re.compile(r"(?:/Users/|/home/|[A-Za-z]:\\Users\\)[A-Za-z0-9._-]+")
