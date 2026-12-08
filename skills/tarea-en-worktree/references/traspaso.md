@@ -1,6 +1,6 @@
 # Prompt de traspaso al worker
 
-El orquestador completa esta plantilla y la pasa en `--prompt`. Los criterios de aceptación
+El orquestador completa esta plantilla y la guarda en un archivo temporal fuera del repo; pi la recibe con `pi @<archivo>`. Los criterios de aceptación
 se copian del issue tal cual, sin resumirlos.
 
 ```text
