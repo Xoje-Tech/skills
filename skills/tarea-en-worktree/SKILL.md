@@ -59,9 +59,17 @@ El worker es siempre pi.
    terminal del worktree (`orca terminal list` y `orca terminal read --terminal <handle>
    --screen`) y comprobar que pi está trabajando en la rama correcta. Si hay un error de
    shell, corregir y relanzar; no reportar el lanzamiento hasta verlo.
-5. **Seguimiento.** Reportar al humano el worktree, la rama y el issue; cuando el worker
+5. **Vigilar al worker** hasta que reporte "listo para merge". El traspaso lleva la
+   autorización explícita de commit, push y PR: sin ella el harness del worker (pi) para
+   antes de publicar. Revisar su terminal (`orca terminal read --terminal <handle> --screen`)
+   periódicamente o con un monitor; si queda esperando input sin ese reporte, distinguir:
+   - Se detuvo sin decisión pendiente: retomarlo por la terminal con "seguí con el traspaso"
+     y anotarlo en el reporte.
+   - Pide una decisión real (alcance, consentimiento, error sin salida): llevársela al humano
+     tal cual y no contestarla por él.
+6. **Seguimiento.** Reportar al humano el worktree, la rama y el issue; cuando el worker
    avise, el enlace del PR, el estado de los checks y los criterios cubiertos y pendientes.
-6. **Tercera aprobación y cierre.** Con el PR listo para merge, pedir aprobación para mergearlo
+7. **Tercera aprobación y cierre.** Con el PR listo para merge, pedir aprobación para mergearlo
    y **parar**. Con el "sí":
    - `gh pr merge <pr>` con el método que use el repo (mirar los merges anteriores); sin
      `--admin` ni saltarse protecciones.
