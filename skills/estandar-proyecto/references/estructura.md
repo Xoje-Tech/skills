@@ -17,7 +17,7 @@
 | --- | --- |
 | `docs/adr/NNNN-titulo.md` | Una decisión por archivo: contexto, decisión, consecuencias. Numeradas, no se reescriben; una decisión nueva reemplaza a la vieja y la enlaza. |
 | `docs/domain/` | Reglas de negocio del modelo, si hay dominio. |
-| `docs/product/` | Visión y capacidades (por ejemplo una por `.feature`), si hay producto. |
+| `docs/product/` | Visión, `glosario.md` y una capacidad por `features/<capacidad>.feature` en Gherkin, si hay producto. Cómo escribirlas y acordarlas: skill `especificar-con-gherkin`. |
 | `docs/config.md` | Variables de entorno, puertos, usuarios de demo. Nunca valores secretos. |
 | `docs/skills.md`, `docs/mcp.md` | Política de fuentes de skills y servidores MCP con sus permisos. |
 | `docs/releases.md` | Cómo se versiona y se publica. |

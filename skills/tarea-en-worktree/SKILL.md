@@ -23,6 +23,12 @@ El worker es siempre pi.
 - **Un issue = un worktree = una rama = un PR.** Si el alcance pide dos PRs, son dos issues.
 - **Sólo lo que piden los criterios de aceptación.** Nada de funcionalidad, refactor ni mejora
   que el issue no pida, aunque parezca útil o pequeña. Ver "Fuera del alcance" en Worker.
+- **Sin escenarios acordados no hay issue de producto.** Una épica o un issue que cambia lo que
+  el usuario puede hacer se define antes con la skill
+  [especificar con Gherkin](../especificar-con-gherkin/SKILL.md): glosario y escenarios
+  `@acordado`. El issue cita los escenarios que cubre.
+- **Ante un término ambiguo, preguntar.** Si una palabra del pedido admite dos lecturas, parar
+  y preguntar al humano antes de proponer; la respuesta va al glosario.
 - **Sin issue aprobado no hay trabajo.** Mantenimiento (CI, dependencias, docs) puede ir sin
   issue, como en [tarea desde issue](../estandar-proyecto/references/tarea-desde-issue.md);
   igual va en su worktree y su PR.
@@ -38,9 +44,10 @@ El worker es siempre pi.
 ## Orquestador
 
 1. **Issue.** Buscar uno abierto que cubra el pedido (`gh issue list --search "<palabras>"`,
-   `gh issue view <n>`). Si no hay, redactar título, contexto, criterios de aceptación y fuera
-   de alcance, mostrarlo y **parar** hasta que el humano lo apruebe. Recién entonces
-   `gh issue create --title "<título>" --body-file <archivo>`.
+   `gh issue view <n>`). Si no hay, y es trabajo de producto, primero los escenarios (regla de
+   arriba). Después redactar título, contexto, escenarios cubiertos, criterios de aceptación
+   (salen de esos escenarios) y fuera de alcance, mostrarlo y **parar** hasta que el humano lo
+   apruebe. Recién entonces `gh issue create --title "<título>" --body-file <archivo>`.
 2. **Segunda aprobación.** Mostrar el comando de lanzamiento completo (issue, rama, prompt de
    traspaso) y **parar** hasta que el humano apruebe lanzarlo.
 3. **Worktree y worker.** Escribir el [traspaso](references/traspaso.md) en un archivo
@@ -69,8 +76,15 @@ El worker es siempre pi.
      y anotarlo en el reporte.
    - Pide una decisión real (alcance, consentimiento, error sin salida): llevársela al humano
      tal cual y no contestarla por él.
-6. **Seguimiento.** Reportar al humano el worktree, la rama y el issue; cuando el worker
-   avise, el enlace del PR, el estado de los checks y los criterios cubiertos y pendientes.
+6. **Verificar antes de pedir el merge.** Con el worker en "listo para merge", el orquestador
+   comprueba por su cuenta: la verificación completa del proyecto en el worktree, cada
+   escenario que cita el issue recorrido sobre el producto (suite de aceptación o, si aún no
+   es ejecutable, a mano o en el navegador) y, si el cambio es de seguridad, un verificador
+   independiente. Lo que falle vuelve al worker. Reportar al humano el PR, los checks, cada
+   escenario y criterio con su evidencia, y lo pendiente.
+   En una épica, a mitad de camino (cuando lo ya mergeado permite recorrer un escenario de
+   punta a punta), preparar una **demo** para que el humano use el producto antes de lanzar el
+   resto; lo que encuentre se convierte en escenarios o issues.
 7. **Tercera aprobación y cierre.** Con el PR listo para merge, pedir aprobación para mergearlo
    y **parar**. Con el "sí":
    - `gh pr merge <pr>` con el método que use el repo (mirar los merges anteriores); sin
@@ -79,6 +93,8 @@ El worker es siempre pi.
    - `orca worktree rm` del worktree de la tarea (comprobar flags con `--help`) y borrar la
      rama remota si el repo no lo hace solo; borrar también el archivo de traspaso.
    - Actualizar la rama base local del worktree principal (`git pull --ff-only`) y reportar.
+   - Al cerrar la última issue de una épica, proponer la
+     [retrospectiva de épica](../retrospectiva-epica/SKILL.md) antes de lanzar la siguiente.
 
 ## Worker
 
