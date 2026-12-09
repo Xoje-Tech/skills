@@ -88,6 +88,8 @@ como en su origen.
 | `docker-compose-patterns` | `docker/skills` (oficial) | Al crear o cambiar archivos Compose |
 | `terraform-test` | `hashicorp/agent-skills` (oficial) | Al escribir o correr `.tftest.hcl`; en OpenTofu prevalece su documentación |
 | `tailscale` | `tailscale/tailscale-skill` (oficial) | Al consultar o configurar Tailscale; trae tokens de ejemplo que un escáner de secretos marca |
+| `retro` | `mattpocock/skills` (MIT) | Sólo a pedido: retrospectiva de una sesión o épica para mejorar el entorno del agente (checks antes que reglas escritas) |
+| `writing-for-agents` | `mattpocock/skills` (MIT) | Al escribir skills o `AGENTS.md`; `retro` la usa en su primer paso |
 
 Las de Codely: el repo de origen no tiene `LICENSE`; cada `SKILL.md` declara MIT y autoría de
 Codely en su frontmatter, que se conserva intacto. Las oficiales de Docker (Apache-2.0),

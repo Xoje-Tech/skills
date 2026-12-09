@@ -141,6 +141,42 @@ dependencies:
     .agents/skills/terraform-test/references/EXAMPLES.md: sha256:e57ef65b6c6545e00f7dc6106c71d44d29e819923ea8e0040efb38fbfbc60f50
     .agents/skills/terraform-test/references/MOCK_PROVIDERS.md: sha256:788a9fcb988df8a207c1251fd971a11d1cd59b6b8e4023907b00a0fee976c001
   content_hash: sha256:763c156e79e37626c1953693af034c9801e115b1179acc8450b7f238d1b8b624
+- repo_url: mattpocock/skills
+  name: retro
+  host: github.com
+  resolved_commit: 1fffdf0c54d934d4cde43044cdf7477ec5284dfd
+  resolved_ref: 1fffdf0c54d934d4cde43044cdf7477ec5284dfd
+  version: unknown
+  virtual_path: skills/engineering/retro
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/retro
+  - .agents/skills/retro/SKILL.md
+  - .agents/skills/retro/agents/openai.yaml
+  deployed_file_hashes:
+    .agents/skills/retro/SKILL.md: sha256:627dbb53d8d985bac9c0b13013e0f343ae975edd8ab0a213f6a18c649f2ff0e1
+    .agents/skills/retro/agents/openai.yaml: sha256:cb6fb9d7e6b4be5975f41f6def1dd00a1255bad5d9b02696b124c924a8b8745c
+  content_hash: sha256:387f7aeaa863d6adc528bc4b3427cd9695490454403f1b21509ec9f480b3ef10
+- repo_url: mattpocock/skills
+  name: writing-for-agents
+  host: github.com
+  resolved_commit: 1fffdf0c54d934d4cde43044cdf7477ec5284dfd
+  resolved_ref: 1fffdf0c54d934d4cde43044cdf7477ec5284dfd
+  version: unknown
+  virtual_path: skills/productivity/writing-for-agents
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/writing-for-agents
+  - .agents/skills/writing-for-agents/SKILL-MECHANICS.md
+  - .agents/skills/writing-for-agents/SKILL.md
+  - .agents/skills/writing-for-agents/agents/openai.yaml
+  deployed_file_hashes:
+    .agents/skills/writing-for-agents/SKILL-MECHANICS.md: sha256:c768e6307c7c10728c401c213f2c4ba71c542127eeb7ad2956aabd15a0fa0059
+    .agents/skills/writing-for-agents/SKILL.md: sha256:551adca942227b44192edba88acd4e8db911f0121ce58ad16944ccf6a896a74a
+    .agents/skills/writing-for-agents/agents/openai.yaml: sha256:eacb24b2a618cfb81dacb0416f4fdd75ddf3a8060f8ddb99aae1b1e301907e4b
+  content_hash: sha256:8365ebe1d0c343d3d46970526f30fcf7c5e0c5e49fd39a3c882977024626ff3c
 - repo_url: tailscale/tailscale-skill
   name: tailscale
   host: github.com
@@ -463,6 +499,33 @@ deployments:
   content_hash: sha256:7474b7ea9ed72bdc8a246cdd6a82affe8247297e7d3eb84b5666489317f0f4e3
 - kind: project-relative
   target: agent-skills
+  value: .agents/skills/retro
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills/skills/engineering/retro
+  active_owner: mattpocock/skills/skills/engineering/retro
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/retro/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills/skills/engineering/retro
+  active_owner: mattpocock/skills/skills/engineering/retro
+  content_hash: sha256:627dbb53d8d985bac9c0b13013e0f343ae975edd8ab0a213f6a18c649f2ff0e1
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/retro/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills/skills/engineering/retro
+  active_owner: mattpocock/skills/skills/engineering/retro
+  content_hash: sha256:cb6fb9d7e6b4be5975f41f6def1dd00a1255bad5d9b02696b124c924a8b8745c
+- kind: project-relative
+  target: agent-skills
   value: .agents/skills/tailscale
   runtime: null
   scope: project
@@ -677,3 +740,39 @@ deployments:
   - hashicorp/agent-skills/plugins/terraform/skills/terraform-test
   active_owner: hashicorp/agent-skills/plugins/terraform/skills/terraform-test
   content_hash: sha256:788a9fcb988df8a207c1251fd971a11d1cd59b6b8e4023907b00a0fee976c001
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/writing-for-agents
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills/skills/productivity/writing-for-agents
+  active_owner: mattpocock/skills/skills/productivity/writing-for-agents
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/writing-for-agents/SKILL-MECHANICS.md
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills/skills/productivity/writing-for-agents
+  active_owner: mattpocock/skills/skills/productivity/writing-for-agents
+  content_hash: sha256:c768e6307c7c10728c401c213f2c4ba71c542127eeb7ad2956aabd15a0fa0059
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/writing-for-agents/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills/skills/productivity/writing-for-agents
+  active_owner: mattpocock/skills/skills/productivity/writing-for-agents
+  content_hash: sha256:551adca942227b44192edba88acd4e8db911f0121ce58ad16944ccf6a896a74a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/writing-for-agents/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills/skills/productivity/writing-for-agents
+  active_owner: mattpocock/skills/skills/productivity/writing-for-agents
+  content_hash: sha256:eacb24b2a618cfb81dacb0416f4fdd75ddf3a8060f8ddb99aae1b1e301907e4b

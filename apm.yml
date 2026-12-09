@@ -27,4 +27,9 @@ dependencies:
     # tailscale/tailscale-skill (oficial, BSD-3-Clause): sólo Markdown. Trae ejemplos
     # `curl -u "$TOKEN:"` y `tskey-api-xxxxx` que los escáneres de secretos marcan.
     - tailscale/tailscale-skill/skills/tailscale#4f05d353efc56962546aa26ccc59bb08ca699ad1
+    # mattpocock/skills (MIT): sólo Markdown y agents/openai.yaml (metadatos), sin ejecutables.
+    # retro se invoca sólo a pedido (disable-model-invocation) y usa writing-for-agents en su
+    # primer paso: se instalan juntas.
+    - mattpocock/skills/skills/engineering/retro#1fffdf0c54d934d4cde43044cdf7477ec5284dfd
+    - mattpocock/skills/skills/productivity/writing-for-agents#1fffdf0c54d934d4cde43044cdf7477ec5284dfd
   mcp: []
