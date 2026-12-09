@@ -25,11 +25,13 @@ estandar-proyecto, y el AGENTS.md del proyecto, que gana ante cualquier diferenc
 
 1. Leé el issue con `gh issue view <n> --comments` y resolvelo con tests primero y la
    verificación completa del proyecto.
-2. Abrí el PR con `gh pr create`: `Closes #<n>`, evidencia por escenario y por criterio, y
+2. Pusheá con `git push origin <tipo>/<n>-<slug>` (sin `-u`) y abrí el PR con
+   `gh pr create --head <tipo>/<n>-<slug>`: `Closes #<n>`, evidencia por escenario y por criterio, y
    lo que quedó fuera. Si el proyecto tiene suite de aceptación, los escenarios acordados que
    implementás entran en ella y pasan.
 3. Cuidá el PR: `gh pr checks --watch`, corregí fallos y respondé los comentarios de
-   revisión dentro del alcance. Sin debilitar controles ni `--no-verify`.
+   revisión dentro del alcance. Sin debilitar controles ni `--no-verify`. Para poner la rama
+   al día con la base usá `git merge origin/<base>`, nunca rebase ni force-push.
 4. Pará cuando esté listo para merge y reportá: URL del PR, estado de los checks, criterios
    cubiertos y pendientes. No mergees.
 
