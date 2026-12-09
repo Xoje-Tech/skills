@@ -6,7 +6,7 @@ published. The check looks for:
 
 - secrets: private keys, GitHub/AWS/Slack/Google tokens, long password or token
   assignments;
-- personal data: email addresses other than GitHub noreply and the agent
+- personal data: email addresses other than GitHub noreply (and GitHub's web-flow committer) and the agent
   co-author address; in file content, also the exact non-personal addresses that
   third-party skills ship (vendor support and agent tool co-author identities);
 - machine paths: absolute home directories (/Users/<name>, /home/<name>, C:\\Users).
@@ -65,7 +65,13 @@ def git(root: pathlib.Path, *args: str) -> str:
     ).stdout
 
 
-def allowed_identity(email: str) -> bool:
+# GitHub commits web merges and edits as this committer; it is never a person.
+GITHUB_WEB_FLOW = "noreply@github.com"
+
+
+def allowed_identity(email: str, committer: bool = False) -> bool:
+    if committer and email.lower() == GITHUB_WEB_FLOW:
+        return True
     return bool(ALLOWED_EMAIL.search(email))
 
 
@@ -106,10 +112,11 @@ def scan_history(root: pathlib.Path) -> list[str]:
     findings: list[str] = []
     log = git(root, "log", "--all", "--format=%h %ae %ce")
     for line in log.splitlines():
-        sha, *emails = line.split()
-        for email in set(emails):
-            if not allowed_identity(email):
-                findings.append(f"commit {sha}: email {email}")
+        sha, author, committer = line.split()
+        if not allowed_identity(author):
+            findings.append(f"commit {sha}: email {author}")
+        if committer != author and not allowed_identity(committer, committer=True):
+            findings.append(f"commit {sha}: email {committer}")
     return findings
 
 

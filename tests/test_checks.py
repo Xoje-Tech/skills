@@ -9,7 +9,9 @@ import contextlib
 import hashlib
 import importlib.util
 import io
+import os
 import pathlib
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -209,6 +211,31 @@ class CheckPublicTest(unittest.TestCase):
         self.assertFalse(check_public.allowed_identity("support@codely.com"))
         self.assertTrue(check_public.allowed_identity("1+me@users.noreply.github.com"))
         self.assertTrue(check_public.allowed_identity("noreply@anthropic.com"))
+
+    def test_github_web_flow_is_allowed_only_as_committer(self) -> None:
+        self.assertTrue(check_public.allowed_identity("noreply@github.com", committer=True))
+        self.assertFalse(check_public.allowed_identity("noreply@github.com"))
+        self.assertFalse(check_public.allowed_identity("me@gmail.com", committer=True))
+
+    def test_history_flags_personal_author_but_not_web_flow_committer(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            def commit(author: str, committer: str) -> None:
+                env = {
+                    **os.environ,
+                    "GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": author,
+                    "GIT_COMMITTER_NAME": "c", "GIT_COMMITTER_EMAIL": committer,
+                }
+                subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "x"], cwd=root, check=True, env=env)
+            commit("1+me@users.noreply.github.com", "noreply@github.com")
+            self.assertEqual(check_public.scan_history(root), [])
+            commit("me@gmail.com", "noreply@github.com")
+            findings = check_public.scan_history(root)
+            self.assertEqual(len(findings), 1)
+            self.assertIn("me@gmail.com", findings[0])
+            commit("noreply@github.com", "1+me@users.noreply.github.com")
+            self.assertIn("noreply@github.com", check_public.scan_history(root)[0])
 
 
 if __name__ == "__main__":

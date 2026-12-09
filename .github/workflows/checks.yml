@@ -28,7 +28,7 @@ jobs:
         run: python3 scripts/check_links.py
       - name: Vendored skills
         run: python3 scripts/check_vendored.py
-      - name: Public content (tree)
-        run: python3 scripts/check_public.py
+      - name: Public content (tree and commit emails)
+        run: python3 scripts/check_public.py --history
       - name: Tests
         run: python3 -m unittest discover -s tests
