@@ -6,6 +6,9 @@ se copian del issue tal cual, sin resumirlos.
 ```text
 Sos el worker del issue #<n> (<título>) en este worktree, rama <tipo>/<n>-<slug>.
 
+Escenarios que cubre (del issue; archivo y nombre):
+- <docs/product/features/<capacidad>.feature: Escenario ...>
+
 Criterios de aceptación (del issue):
 - <criterio 1>
 - <criterio 2>
@@ -22,7 +25,9 @@ estandar-proyecto, y el AGENTS.md del proyecto, que gana ante cualquier diferenc
 
 1. Leé el issue con `gh issue view <n> --comments` y resolvelo con tests primero y la
    verificación completa del proyecto.
-2. Abrí el PR con `gh pr create`: `Closes #<n>`, evidencia por criterio y lo que quedó fuera.
+2. Abrí el PR con `gh pr create`: `Closes #<n>`, evidencia por escenario y por criterio, y
+   lo que quedó fuera. Si el proyecto tiene suite de aceptación, los escenarios acordados que
+   implementás entran en ella y pasan.
 3. Cuidá el PR: `gh pr checks --watch`, corregí fallos y respondé los comentarios de
    revisión dentro del alcance. Sin debilitar controles ni `--no-verify`.
 4. Pará cuando esté listo para merge y reportá: URL del PR, estado de los checks, criterios
