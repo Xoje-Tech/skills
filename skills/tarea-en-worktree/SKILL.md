@@ -75,7 +75,12 @@ El worker es siempre pi.
    - Se detuvo sin decisión pendiente: retomarlo por la terminal con "seguí con el traspaso"
      y anotarlo en el reporte.
    - Pide una decisión real (alcance, consentimiento, error sin salida): llevársela al humano
-     tal cual y no contestarla por él.
+     tal cual y no contestarla por él. Un cartel de permiso del harness también es una
+     decisión del humano.
+
+   Toda espera en segundo plano (PR abierto, checks, merge) lleva **tiempo máximo** y avisa
+   también cuando el PR queda `BEHIND` o `DIRTY` frente a la rama base: si sólo espera
+   "verde y al día" y el worker está quieto, se cuelga sin avisar.
 6. **Verificar antes de pedir el merge.** Con el worker en "listo para merge", el orquestador
    comprueba por su cuenta: la verificación completa del proyecto en el worktree, cada
    escenario que cita el issue recorrido sobre el producto (suite de aceptación o, si aún no
@@ -89,9 +94,20 @@ El worker es siempre pi.
    y **parar**. Con el "sí":
    - `gh pr merge <pr>` con el método que use el repo (mirar los merges anteriores); sin
      `--admin` ni saltarse protecciones.
-   - Confirmar `MERGED` (`gh pr view <pr> --json state`) y que el issue se cerró.
-   - `orca worktree rm` del worktree de la tarea (comprobar flags con `--help`) y borrar la
-     rama remota si el repo no lo hace solo; borrar también el archivo de traspaso.
+   - Confirmar `MERGED` (`gh pr view <pr> --json state`) y que el issue se cerró; si el PR
+     apunta a una rama que no es la por defecto, `Closes #n` no lo cierra: cerrarlo con un
+     comentario que enlace el PR.
+   - Poner al día los demás PRs abiertos de la épica (`gh pr update-branch <pr>`, sin forzar);
+     si hay conflictos, pedírselo a su worker.
+   - Cerrar el worktree en este orden, que es el de la guía de Orca (`orca skills get orca-cli`):
+     1. `orca terminal close --worktree path:<ruta> --all`: detiene el agente y sus shells.
+     2. `orca worktree rm --worktree path:<ruta> --delete-branch`.
+     3. Si falla porque sólo queda `.atl/` (caché que pi reescribe), borrar esa carpeta y repetir.
+     4. Comprobar que no queda la carpeta ni procesos con ese directorio.
+
+     Borrar el worktree antes de cerrar las terminales deja agentes vivos sin worktree,
+     consumiendo recursos. Borrar la rama remota si el repo no lo hace solo y el archivo de
+     traspaso.
    - Actualizar la rama base local del worktree principal (`git pull --ff-only`) y reportar.
    - Al cerrar la última issue de una épica, proponer la
      [retrospectiva de épica](../retrospectiva-epica/SKILL.md) antes de lanzar la siguiente.
@@ -101,8 +117,10 @@ El worker es siempre pi.
 1. Seguir los pasos de [tarea desde issue](../estandar-proyecto/references/tarea-desde-issue.md):
    leer el issue y citar sus criterios, tests primero, verificación completa del proyecto,
    docs en el mismo PR. La rama ya la creó Orca.
-2. Push de la rama y `gh pr create` con `Closes #<n>`, la evidencia de cada criterio de
-   aceptación y lo que quedó fuera.
+2. Push de la rama con `git push origin <rama>` (sin `-u`: el permiso de push mínimo del
+   harness sólo reconoce el push simple) y `gh pr create --head <rama>` con `Closes #<n>`, la
+   evidencia de cada criterio de aceptación y lo que quedó fuera. Para poner la rama al día
+   con la base, `git merge origin/<base>`, nunca rebase ni force-push.
 3. **Cuidar el PR hasta que quede listo para merge:**
    - `gh pr checks <pr> --watch`; si algo falla, leer el log, corregir la causa y volver a
      pushear.
