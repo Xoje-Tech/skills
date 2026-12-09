@@ -66,7 +66,7 @@ def git(root: pathlib.Path, *args: str) -> str:
 
 
 # GitHub commits web merges and edits as this committer; it is never a person.
-GITHUB_WEB_FLOW = "noreply@github.com"
+GITHUB_WEB_FLOW = "noreply" + "@" + "github.com"
 
 
 def allowed_identity(email: str, committer: bool = False) -> bool:

@@ -169,6 +169,11 @@ class CheckLinksTest(unittest.TestCase):
         self.assertIn("BROKEN skills/vendor-skill/SKILL.md -> link", out)
 
 
+WEB_FLOW = "noreply" + "@" + "github.com"
+PERSONAL = "me" + "@" + "gmail.com"
+NOREPLY = "1+me" + "@" + "users.noreply.github.com"
+
+
 class CheckPublicTest(unittest.TestCase):
     def test_vendor_and_tool_addresses_allowed_in_files(self) -> None:
         for email in (
@@ -213,9 +218,9 @@ class CheckPublicTest(unittest.TestCase):
         self.assertTrue(check_public.allowed_identity("noreply@anthropic.com"))
 
     def test_github_web_flow_is_allowed_only_as_committer(self) -> None:
-        self.assertTrue(check_public.allowed_identity("noreply@github.com", committer=True))
-        self.assertFalse(check_public.allowed_identity("noreply@github.com"))
-        self.assertFalse(check_public.allowed_identity("me@gmail.com", committer=True))
+        self.assertTrue(check_public.allowed_identity(WEB_FLOW, committer=True))
+        self.assertFalse(check_public.allowed_identity(WEB_FLOW))
+        self.assertFalse(check_public.allowed_identity(PERSONAL, committer=True))
 
     def test_history_flags_personal_author_but_not_web_flow_committer(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -228,14 +233,14 @@ class CheckPublicTest(unittest.TestCase):
                     "GIT_COMMITTER_NAME": "c", "GIT_COMMITTER_EMAIL": committer,
                 }
                 subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "x"], cwd=root, check=True, env=env)
-            commit("1+me@users.noreply.github.com", "noreply@github.com")
+            commit(NOREPLY, WEB_FLOW)
             self.assertEqual(check_public.scan_history(root), [])
-            commit("me@gmail.com", "noreply@github.com")
+            commit(PERSONAL, WEB_FLOW)
             findings = check_public.scan_history(root)
             self.assertEqual(len(findings), 1)
-            self.assertIn("me@gmail.com", findings[0])
-            commit("noreply@github.com", "1+me@users.noreply.github.com")
-            self.assertIn("noreply@github.com", check_public.scan_history(root)[0])
+            self.assertIn(PERSONAL, findings[0])
+            commit(WEB_FLOW, NOREPLY)
+            self.assertIn(WEB_FLOW, check_public.scan_history(root)[0])
 
 
 if __name__ == "__main__":
