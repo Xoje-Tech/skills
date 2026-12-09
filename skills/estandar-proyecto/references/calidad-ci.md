@@ -16,6 +16,10 @@ Todo proyecto expone, con estos nombres o los equivalentes de su ecosistema:
 Los tests que necesitan servicios (emuladores, navegador, base de datos) tienen comando propio
 y CI los corre en un job aparte.
 
+Si hay producto, `test:acceptance` (o equivalente) corre los escenarios Gherkin acordados ya
+implementados; CI lo ejecuta y una falla de escenario hace fallar el job. Detalle en la skill
+`especificar-con-gherkin`.
+
 ## Hook de pre-commit
 
 - Versionado en el repo (por ejemplo `.githooks/`) y activado por `setup` con
