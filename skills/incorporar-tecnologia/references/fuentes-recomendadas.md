@@ -21,6 +21,7 @@ explícita, una por una).
 | Tailscale | `tailscale/tailscale-skill/skills/tailscale` | Oficial | `4f05d35` | Distribuida desde este repo. Gitleaks marca 12 ejemplos `curl -u`: excepción acotada en el proyecto |
 | GitHub Actions, Dependabot | `github/awesome-copilot/skills/{github-actions-hardening,github-actions-efficiency,github-actions-runtime-upgrade-conventions,dependabot}` | Comunidad (alojada por GitHub) | `93fc8b9` | `[dependabot skip]` descarta commits extra, no rebasea |
 | Vite, Vitest, pnpm | `antfu/skills/skills/{vite,vitest,pnpm}` | Comunidad | `0ecc25a` | No cambian los comandos ni versiones fijadas del proyecto |
+| Calidad de UI web (DESIGN.md, impeccable, Modern Web Guidance) | `VoltAgent/awesome-design-md`, `pbakaus/impeccable`, `GoogleChrome/modern-web-guidance` | Comunidad (Modern Web Guidance: oficial de Chrome) | `7bbe41f`, `31e4a13`, `583b65a` | Las usa la skill propia `disenar-interfaz-web`; versiones de paquete en su referencia `checks.md` |
 | Playwright Test | `currents-dev/playwright-best-practices-skill/playwright-best-practices` | Comunidad | `0b75b58` | |
 | Zod 4 | `anivar/zod-skill` (raíz) | Comunidad | `619b0fb` | Despliega la raíz entera (workflows, `bun.lock`, evals): nunca ejecutarlos |
 | React Testing Library | `agents-inc/skills/src/skills/web-testing-react-testing-library` | Comunidad | `845a1f2` | |
