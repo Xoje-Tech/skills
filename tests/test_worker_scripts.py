@@ -290,7 +290,7 @@ class VigilarWorkersTest(unittest.TestCase):
     def test_kills_stress_process_of_a_worker_and_only_warns_otherwise(self) -> None:
         fake = FakeEnv(self, self.state("trabajando…", procs=[
             {"pid": 101, "command": "yes", "cwd": WT + "/src"},
-            {"pid": 102, "command": "stress-ng --cpu 8", "cwd": "/Users/otro"},
+            {"pid": 102, "command": "stress-ng --cpu 8", "cwd": "/srv/otro"},
             {"pid": 103, "command": "python3 app.py", "cwd": WT},
         ]))
         events = self.once(fake)
