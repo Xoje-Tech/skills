@@ -14,6 +14,13 @@ necesita issue.
 - El issue es la fuente del alcance: lo que no está en sus criterios de aceptación no entra sin
   confirmación. Si el usuario corrige el alcance en la conversación, proponer actualizar el
   issue para que no quede desalineado.
+- **Contrato completo antes de implementar.** Si el issue define o cambia un contrato (formato
+  de archivo, esquema, API, CLI), el contrato entero (campos, versiones, errores y ejemplos)
+  queda escrito y aprobado en el issue o en un ADR antes del primer test. Si falta, parar y
+  proponerlo: rehacer un contrato a mitad de camino cuesta más que escribirlo.
+- **Amenazas en el diseño.** El issue que toca datos, entradas externas, credenciales o
+  permisos lista sus amenazas (quién puede abusar de qué y cómo) y la defensa de cada una,
+  con su test. La seguridad se diseña en el issue, no se endurece después del merge.
 - Una escritura de datos necesita antes su regla de acceso o validación, con test. Si falta,
   esa regla es la primera tarea.
 - Tests primero, por capa: dominio, después adaptador, después UI. Nunca debilitar un test.
@@ -22,7 +29,8 @@ necesita issue.
 ## Pasos
 
 1. Leer el issue (`gh issue view <n>`, con sus comentarios) y citar sus criterios de
-   aceptación. Confirmar el alcance con el usuario si hay ambigüedad.
+   aceptación. Confirmar el alcance con el usuario si hay ambigüedad. Comprobar que el
+   contrato y las amenazas están escritos si el cambio los necesita (reglas de arriba).
 2. Crear la rama `tipo/<n>-slug` desde la rama principal actualizada.
 3. Si el cambio toca datos, ubicar su regla de acceso y sus tests; correrlos.
 4. Por capa: test que falla, implementación mínima, test que pasa.
