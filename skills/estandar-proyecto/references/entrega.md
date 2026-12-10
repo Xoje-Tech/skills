@@ -40,3 +40,18 @@ propone con evidencia; no las toma por inferencia ni porque los checks pasaron.
 - `docs/releases.md` describe la configuración y qué publica cada release.
 
 Ejemplo de workflow y config para Python y Node: [releases](releases.md).
+
+## Prueba de humo en producción
+
+Una release no está entregada hasta que alguien usó producción. Después de cada release (y de
+cada deploy que la publica), el orquestador recorre en producción el camino principal de lo
+que cambió: entrar, crear o mostrar el entregable nuevo y comprobar que se ve o se descarga.
+
+- El acceso lo da el owner (usuario de prueba, URL, permisos de lectura de logs); el agente
+  no se lo procura por su cuenta ni usa credenciales personales.
+- Sin datos reales de usuarios: se crea y se borra lo de la cuenta de prueba.
+- Se reporta la versión probada, cada paso con su evidencia (captura o salida) y lo que
+  falló. Un fallo abre un issue con el log del contenedor y bloquea la siguiente release
+  hasta corregirlo con su test de regresión.
+- Si el owner todavía no dio acceso, la release queda como "sin probar en producción" y se
+  le pide; no se da por entregada.
