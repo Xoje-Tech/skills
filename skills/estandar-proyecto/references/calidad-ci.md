@@ -43,5 +43,7 @@ sube. Un alcance acotado a propósito se explica en la config del runner.
 - Endurecido: `permissions` mínimos por job, acciones fijadas a SHA, sin interpolar entrada
   no confiable en `run:`, sin `pull_request_target` con código de forks.
 - Artefactos sólo de fallos (trazas, reportes), con retención corta.
+- `.github/workflows/release-please.yml` sobre la rama de producción, con los permisos
+  del job declarados ([releases](releases.md)).
 - Dependabot (o equivalente) para el ecosistema del proyecto y para las acciones, agrupado
   para no inundar de PRs.

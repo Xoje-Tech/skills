@@ -28,5 +28,15 @@ propone con evidencia; no las toma por inferencia ni porque los checks pasaron.
 
 ## Versionado
 
-`docs/releases.md` dice cómo se numera (SemVer o calendario), qué dispara una release y
-qué se publica. Sin releases todavía, lo dice explícitamente.
+- Sólo SemVer, derivado de los Conventional Commits: `feat` sube minor, `fix` sube patch, `!`
+  o `BREAKING CHANGE` sube major. Antes de `1.0.0`, con `bump-minor-pre-major`, un cambio
+  incompatible sube minor; sin esa opción release-please salta a `1.0.0`.
+- Herramienta: release-please (`googleapis/release-please-action`) fijada a SHA, sobre la
+  rama de producción (`main` en proyectos con `develop`/`main`).
+- Cada merge a `main` abre o actualiza un PR de release con la versión nueva y
+  `CHANGELOG.md`. Mergearlo es decisión humana y crea el tag `vX.Y.Z` y la GitHub Release.
+- Una sola fuente de la versión (`pyproject.toml` o `package.json`), que actualiza
+  release-please; lo que el producto muestra como versión sale de ahí.
+- `docs/releases.md` describe la configuración y qué publica cada release.
+
+Ejemplo de workflow y config para Python y Node: [releases](releases.md).
