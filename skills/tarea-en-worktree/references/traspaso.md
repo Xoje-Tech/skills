@@ -23,17 +23,28 @@ decisión que sólo el humano puede tomar (dila de forma explícita).
 Seguí la skill tarea-en-worktree (rol worker), que aplica tarea-desde-issue de
 estandar-proyecto, y el AGENTS.md del proyecto, que gana ante cualquier diferencia.
 
+0. Primera acción: `git push --dry-run -q origin HEAD`. Si te pide permiso, pará y
+   avisame: la configuración de permisos no cargó.
 1. Leé el issue con `gh issue view <n> --comments` y resolvelo con tests primero y la
    verificación completa del proyecto.
 2. Pusheá con `git push origin <tipo>/<n>-<slug>` (sin `-u`) y abrí el PR con
    `gh pr create --head <tipo>/<n>-<slug>`: `Closes #<n>`, evidencia por escenario y por criterio, y
    lo que quedó fuera. Si el proyecto tiene suite de aceptación, los escenarios acordados que
-   implementás entran en ella y pasan.
+   implementás entran en ella y pasan. Si el plan del issue tiene fases, un PR por fase
+   (unas 400 líneas); un PR que crece más se parte.
+   Si un subagente verificador escribe tests de regresión, quedan dentro del PR, no en un
+   directorio temporal.
 3. Cuidá el PR: `gh pr checks --watch`, corregí fallos y respondé los comentarios de
    revisión dentro del alcance. Sin debilitar controles ni `--no-verify`. Para poner la rama
    al día con la base usá `git merge origin/<base>`, nunca rebase ni force-push.
 4. Pará cuando esté listo para merge y reportá: URL del PR, estado de los checks, criterios
    cubiertos y pendientes. No mergees.
+
+Entorno compartido (la máquina la usan otros workers):
+- Sin `rm -rf` fuera de este worktree: temporales con `mktemp -d` o `tmp_path`, sin borrarlos.
+- Nunca clones otro repo ni pases `repository_root` a un subagente; leelo por su ruta.
+- Nunca pruebas de estrés de CPU (`yes`, `stress`) ni `uv sync`/`npm ci` fuera del setup
+  del worktree.
 
 Alcance estricto: implementá sólo lo que piden los criterios de aceptación.
 - Una mejora o funcionalidad extra que te parezca valiosa: no la implementes; proponémela

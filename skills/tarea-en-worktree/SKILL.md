@@ -36,6 +36,10 @@ El worker es siempre pi.
   antes de mergear. Un "sí" a una no vale por otra.
 - **Merge sólo con aprobación.** El worker nunca mergea; el orquestador mergea y borra el
   worktree únicamente después de que el humano lo apruebe para ese PR, aunque los checks pasen.
+- **Como mucho 3 o 4 workers a la vez.** Más agotan el límite de uso del modelo y la CPU
+  compartida; el resto espera en cola.
+- **PRs partidos por fase.** El plan del issue divide el trabajo en fases de unas 400 líneas
+  y cada fase es un PR; un issue que no cabe así se parte antes de lanzar el worker.
 - **Flags de Orca comprobados, nunca adivinados:** `orca worktree create --help` y la guía de
   la versión instalada, `orca skills get orchestration` (o las skills `orca-cli` y
   `orchestration`).
@@ -51,27 +55,43 @@ El worker es siempre pi.
 2. **Segunda aprobación.** Mostrar el comando de lanzamiento completo (issue, rama, prompt de
    traspaso) y **parar** hasta que el humano apruebe lanzarlo.
 3. **Worktree y worker.** Escribir el [traspaso](references/traspaso.md) en un archivo
-   temporal fuera del repo y pasárselo a pi como archivo, nunca como texto en `--prompt`:
-   Orca escribe el comando en el shell de la terminal (fish, zsh…) y caracteres como
-   `(`, `$` o comillas lo rompen antes de que pi arranque.
+   temporal fuera del repo y lanzar con [`lanzar-worker`](scripts/lanzar-worker):
+
+   Los scripts viven en `scripts/` dentro de la carpeta de esta skill (instalada, por
+   ejemplo, en `~/.agents/skills/tarea-en-worktree/scripts/`).
 
    ```bash
-   orca worktree create --repo path:<repo> --name <n>-<slug> \
-     --branch <tipo>/<n>-<slug> --issue <n> --json
-   orca terminal list --json   # handle de la terminal de ese worktree
-   orca terminal send --terminal <handle> --text "pi @<archivo-traspaso>" --enter
+   scripts/lanzar-worker --repo <repo> --name <n>-<slug> --branch <tipo>/<n>-<slug> \
+     --issue <n> --handoff <archivo-traspaso>
    ```
 
+   Crea el worktree (o usa el que ya tiene esa rama), espera a que termine el setup y el
+   shell quede quieto, manda una sola línea (`pi @<archivo>`) y comprueba que pi arrancó
+   (el título de la terminal pasa a `π`). Nunca escribe nada en el shell antes de pi: un
+   texto suelto en un shell que todavía corre el setup se ejecuta como comando. Sale con 0
+   si pi arrancó, 3 si pi ya corría (no envía nada), 4 si el shell no quedó listo o pi no
+   arrancó (muestra la pantalla) y 5 si falló `orca`.
+
+   El traspaso va siempre como archivo, nunca como texto en `--prompt`: Orca escribe el
+   comando en el shell (fish, zsh…) y caracteres como `(`, `$` o comillas lo rompen.
    `<tipo>` es el de Conventional Commits (`feat`, `fix`, `docs`, `ci`…). Sin
    `--base-branch`, Orca parte de la rama base del repo.
-4. **Confirmar el arranque.** El `ok` de Orca sólo dice que entregó el comando. Leer la
-   terminal del worktree (`orca terminal list` y `orca terminal read --terminal <handle>
-   --screen`) y comprobar que pi está trabajando en la rama correcta. Si hay un error de
-   shell, corregir y relanzar; no reportar el lanzamiento hasta verlo.
+4. **Confirmar el arranque.** Con salida distinta de 0, leer el motivo, corregir y relanzar;
+   no reportar el lanzamiento hasta que `lanzar-worker` diga `pi arrancó`.
 5. **Vigilar al worker** hasta que reporte "listo para merge". El traspaso lleva la
    autorización explícita de commit, push y PR: sin ella el harness del worker (pi) para
-   antes de publicar. Revisar su terminal (`orca terminal read --terminal <handle> --screen`)
-   periódicamente o con un monitor; si queda esperando input sin ese reporte, distinguir:
+   antes de publicar. Vigilar con [`vigilar-workers`](scripts/vigilar-workers) en segundo
+   plano (`vigilar-workers --interval 60`, o `--once` en un bucle propio): imprime una
+   línea por evento nuevo, sin repetir mientras dure:
+
+   | Evento | Qué detecta | Qué hacer |
+   | --- | --- | --- |
+   | `selector` | Un worker muestra un selector (`navigate`, `enter select`, `Type something`) | Leer la pantalla; es una decisión o un permiso |
+   | `quieto` | `waiting for input` varias rondas seguidas | Ver abajo |
+   | `load` | Carga a 15 minutos por encima de 30 | No lanzar más workers; buscar la causa |
+   | `estres` | Un proceso `yes`, `stress` o `stress-ng` vivo | Lo mata si corre dentro de un worktree de worker; si es ajeno, sólo avisa |
+
+   Si un worker queda esperando input sin el reporte final, distinguir:
    - Se detuvo sin decisión pendiente: retomarlo por la terminal con "seguí con el traspaso"
      y anotarlo en el reporte.
    - Pide una decisión real (alcance, consentimiento, error sin salida): llevársela al humano
@@ -85,7 +105,9 @@ El worker es siempre pi.
    comprueba por su cuenta: la verificación completa del proyecto en el worktree, cada
    escenario que cita el issue recorrido sobre el producto (suite de aceptación o, si aún no
    es ejecutable, a mano o en el navegador) y, si el cambio es de seguridad, un verificador
-   independiente. Lo que falle vuelve al worker. Reportar al humano el PR, los checks, cada
+   independiente. Los tests de regresión que escriba un verificador entran en el PR (se los
+   pasa al worker o los commitea en la rama), nunca quedan en un directorio temporal. Lo que
+   falle vuelve al worker. Reportar al humano el PR, los checks, cada
    escenario y criterio con su evidencia, y lo pendiente.
    En una épica, a mitad de camino (cuando lo ya mergeado permite recorrer un escenario de
    punta a punta), preparar una **demo** para que el humano use el producto antes de lanzar el
@@ -114,6 +136,8 @@ El worker es siempre pi.
 
 ## Worker
 
+0. **Primera acción:** `git push --dry-run -q origin HEAD`. Si el harness pide permiso, la
+   configuración de permisos no cargó: parar y avisar al orquestador antes de trabajar.
 1. Seguir los pasos de [tarea desde issue](../estandar-proyecto/references/tarea-desde-issue.md):
    leer el issue y citar sus criterios, tests primero, verificación completa del proyecto,
    docs en el mismo PR. La rama ya la creó Orca.
@@ -133,9 +157,17 @@ El worker es siempre pi.
      parar esa parte y reportarlo al orquestador. Lo mismo vale para los del issue.
    - Nunca debilitar un control, ni `--no-verify`, ni force-push (el harness lo bloquea): la
      rama se pone al día con `git merge origin/<base>`.
-4. **Parar en "listo para merge"** y reportar al orquestador: URL del PR, estado de los checks
+4. **Entorno compartido.** El worktree es el único lugar propio; la máquina, el resto del
+   disco y los otros repos son de todos:
+   - Sin `rm -rf` fuera del worktree: para temporales, `mktemp -d` (o `tmp_path` en pytest)
+     y no borrarlo; el harness pide permiso para cada borrado y eso frena al worker.
+   - Nunca clonar otro repo ni pasar `repository_root` a un subagente: leerlo por su ruta
+     (leer no pide permiso; clonar o apuntar a otro clon sí).
+   - Nunca pruebas de estrés de CPU (`yes`, `stress`), ni `uv sync` o `npm ci` fuera del
+     setup del worktree: la máquina la comparten varios workers.
+5. **Parar en "listo para merge"** y reportar al orquestador: URL del PR, estado de los checks
    y criterios cubiertos y pendientes. Nunca mergear.
-5. **Fuera del alcance.** El worker no decide ampliar el issue; según el caso:
+6. **Fuera del alcance.** El worker no decide ampliar el issue; según el caso:
    - **Una mejora o funcionalidad extra que parece valiosa:** no implementarla. Proponerla al
      orquestador (qué, por qué, costo); el orquestador y el humano la evalúan y, si va, es otro
      issue. Seguir con el resto mientras tanto.

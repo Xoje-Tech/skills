@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Watch pi workers in Orca terminals and print one line per new event.
+
+Events (each printed once while its condition lasts, again only after it clears):
+  selector   a worker shows a selector or prompt ('navigate', 'enter select',
+             'Type something'): it waits for a human decision.
+  quieto     a worker shows 'waiting for input' for N rounds in a row.
+  load       the 15-minute load average is above the limit.
+  estres     a `yes`/`stress`/`stress-ng` process is alive; killed when its cwd is
+             inside a worker worktree, only reported otherwise.
+
+A worker is an Orca terminal whose title contains 'π' (pi sets it).
+
+Usage: vigilar-workers [--once] [--interval <s>] [--root <dir>]
+  --once        one round and exit (for cron, tests or an outer loop)
+  --interval    seconds between rounds (default 60)
+  --root        only terminals whose worktree is under <dir>
+
+Env: VIGILAR_STATE (dedup file, default $TMPDIR/vigilar-workers.state),
+     VIGILAR_IDLE_ROUNDS (default 3), VIGILAR_LOAD_MAX (default 30),
+     WORKER_KILL (command used to kill, default `kill`).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+SELECTOR = re.compile(r"navigate|enter select|Type something", re.IGNORECASE)
+IDLE = re.compile(r"waiting for input", re.IGNORECASE)
+STRESS = re.compile(r"^(?:\S*/)?(?:yes|stress|stress-ng)(?:\s|$)")
+
+
+def run(*cmd: str) -> str:
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def orca(*args: str) -> dict:
+    out = run("orca", *args, "--json")
+    try:
+        return json.loads(out)["result"]
+    except (ValueError, KeyError, TypeError):
+        return {}
+
+
+def workers(root: str | None) -> list[dict]:
+    terms = orca("terminal", "list").get("terminals", [])
+    found = [t for t in terms if "π" in (t.get("title") or "")]
+    if root:
+        root = root.rstrip("/") + "/"
+        found = [t for t in found if (t.get("worktreePath") or "").startswith(root)]
+    return found
+
+
+def screen(handle: str) -> str:
+    term = orca("terminal", "read", "--terminal", handle, "--screen").get("terminal", {})
+    return "\n".join(term.get("tail") or [])
+
+
+def load15() -> float | None:
+    numbers = re.findall(r"\d+(?:\.\d+)?", run("sysctl", "-n", "vm.loadavg"))
+    if len(numbers) < 3:
+        try:
+            with open("/proc/loadavg") as f:
+                numbers = f.read().split()
+        except OSError:
+            return None
+    return float(numbers[2])
+
+
+def cwd_of(pid: str) -> str:
+    for line in run("lsof", "-a", "-p", pid, "-d", "cwd", "-Fn").splitlines():
+        if line.startswith("n"):
+            return line[1:]
+    return ""
+
+
+def stress_procs() -> list[tuple[str, str]]:
+    procs = []
+    for line in run("ps", "-axo", "pid=,command=").splitlines():
+        pid, _, command = line.strip().partition(" ")
+        if pid.isdigit() and STRESS.match(command.strip()):
+            procs.append((pid, command.strip()))
+    return procs
+
+
+def label(term: dict) -> str:
+    return f"{term['handle']} ({os.path.basename(term.get('worktreePath') or '?')})"
+
+
+def round_events(root: str | None, counts: dict[str, int]) -> dict[str, str]:
+    """Returns the active conditions, key -> message; updates idle counts in place."""
+    active: dict[str, str] = {}
+    idle_rounds = int(os.environ.get("VIGILAR_IDLE_ROUNDS", "3"))
+    terms = workers(root)
+    for term in terms:
+        text = screen(term["handle"])
+        last = " | ".join(line.strip() for line in text.splitlines() if line.strip())[-160:]
+        if SELECTOR.search(text):
+            active["sel:" + term["handle"]] = f"selector {label(term)}: {last}"
+        key = "idle:" + term["handle"]
+        counts[key] = counts.get(key, 0) + 1 if IDLE.search(text) else 0
+        if counts[key] >= idle_rounds:
+            active[key] = f"quieto {label(term)}: 'waiting for input' {counts[key]} rondas"
+
+    limit = float(os.environ.get("VIGILAR_LOAD_MAX", "30"))
+    load = load15()
+    if load is not None and load > limit:
+        active["load"] = f"load load15 {load:g} > {limit:g}"
+
+    roots = [t["worktreePath"].rstrip("/") + "/" for t in terms if t.get("worktreePath")]
+    for pid, command in stress_procs():
+        cwd = cwd_of(pid)
+        owner = next((r for r in roots if (cwd + "/").startswith(r)), None)
+        if owner:
+            active["stress:" + pid] = f"estres pid {pid} '{command}' en {cwd}: matado"
+        else:
+            active["stress:" + pid] = f"estres pid {pid} '{command}' en {cwd or '?'}: ajeno, no se mata"
+    return active
+
+
+def load_state(path: str) -> tuple[set[str], dict[str, int]]:
+    try:
+        with open(path) as f:
+            data = json.load(f)
+        return set(data.get("seen", [])), dict(data.get("counts", {}))
+    except (OSError, ValueError):
+        return set(), {}
+
+
+def save_state(path: str, seen: set[str], counts: dict[str, int]) -> None:
+    with open(path, "w") as f:
+        json.dump({"seen": sorted(seen), "counts": counts}, f)
+
+
+def one_round(root: str | None, state_path: str) -> None:
+    seen, counts = load_state(state_path)
+    active = round_events(root, counts)
+    for key, message in active.items():
+        if key in seen:
+            continue
+        if key.startswith("stress:") and message.endswith(": matado"):
+            run(os.environ.get("WORKER_KILL", "kill"), key.split(":", 1)[1])
+        print(message, flush=True)
+    save_state(state_path, set(active), counts)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--once", action="store_true")
+    parser.add_argument("--interval", type=float, default=60)
+    parser.add_argument("--root")
+    args = parser.parse_args()
+    state_path = os.environ.get("VIGILAR_STATE") or os.path.join(
+        tempfile.gettempdir(), "vigilar-workers.state"
+    )
+    while True:
+        one_round(args.root, state_path)
+        if args.once:
+            return 0
+        time.sleep(args.interval)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
