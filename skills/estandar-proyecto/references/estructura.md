@@ -10,6 +10,8 @@
   No repite `AGENTS.md`; lo enlaza.
 - Archivos de versión de herramientas (`.nvmrc`, `packageManager`, `.python-version`,
   lo que use el stack) para que `setup` valide versiones en vez de suponerlas.
+- `CHANGELOG.md`, `release-please-config.json` y `.release-please-manifest.json`: los
+  genera y mantiene release-please ([versionado](entrega.md#versionado)).
 
 ## `docs/`
 
@@ -20,7 +22,7 @@
 | `docs/product/` | Visión, `glosario.md` y una capacidad por `features/<capacidad>.feature` en Gherkin, si hay producto. Cómo escribirlas y acordarlas: skill `especificar-con-gherkin`. |
 | `docs/config.md` | Variables de entorno, puertos, usuarios de demo. Nunca valores secretos. |
 | `docs/skills.md`, `docs/mcp.md` | Política de fuentes de skills y servidores MCP con sus permisos. |
-| `docs/releases.md` | Cómo se versiona y se publica. |
+| `docs/releases.md` | Configuración de release-please y qué publica cada release ([versionado](entrega.md#versionado)). |
 
 ## Backlog
 
