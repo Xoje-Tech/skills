@@ -32,9 +32,18 @@ Una épica cerrada es evidencia para mejorar la siguiente. Esta skill suma a
    funcionó y conviene mantener. Preguntar al humano qué vio y no está en la lista.
 5. **Elegir** con el humano 3 o 4 temas. Para cada uno: una acción concreta (issue, cambio de
    skill, check o configuración) con dueño.
-6. **Comprometer.** Crear las issues o PRs de las acciones elegidas con aprobación del humano.
-   La orquestación de la siguiente épica no se lanza hasta que esas acciones estén aplicadas o
-   el humano las posponga de forma explícita.
+6. **Comprometer.** Crear las issues o PRs de las acciones elegidas con aprobación del humano
+   y versionar la lista de acciones de la retro (por ejemplo `docs/retros/<épica>.md`), cada
+   una con su enlace y estado.
+
+## Puerta antes de la siguiente épica
+
+La lista de acciones de la última retro es la puerta: **no se lanza ninguna épica** (ni su
+primer worker) mientras quede una acción abierta. Antes de lanzar, recorrer la lista y
+comprobar cada acción en su fuente (PR mergeado, issue cerrado, configuración visible). Una
+acción sólo sale de la lista aplicada o pospuesta por el humano de forma explícita, con el
+motivo anotado; "la hacemos durante la épica" no la cierra. Si al lanzar falta alguna,
+reportar cuáles y parar.
 
 ## Reporte
 

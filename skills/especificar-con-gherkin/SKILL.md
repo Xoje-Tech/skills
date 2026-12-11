@@ -28,7 +28,10 @@ Ver [herramientas por stack](references/herramientas.md) para la suite ejecutabl
    la definición y un ejemplo. Terminado cuando ningún término de los escenarios falta en el
    glosario.
 2. **Historia por capacidad.** Encabezar el `.feature` con `# language: <idioma del proyecto>`
-   y `Característica:` más la historia: quién, qué quiere, para qué.
+   y `Característica:` más la historia: quién, qué quiere, para qué. La historia dice qué
+   **crea o muestra** la app en esa capacidad o fase (un guion, un tablero, un archivo
+   exportado), no sólo qué se revisa o se aprueba. Si la respuesta es "nada", la capacidad no
+   aporta valor todavía: preguntar al humano antes de seguir.
 3. **Escenarios de operación.** Una `Regla:` por compromiso del producto y, debajo, escenarios
    `Dado / Cuando / Entonces` en lenguaje de negocio: el uso real de punta a punta (abrir,
    revisar, decidir, recuperarse de un error), no la lista de pantallas. Incluir al menos un
@@ -48,6 +51,10 @@ Ver [herramientas por stack](references/herramientas.md) para la suite ejecutabl
 
 - El escenario describe **qué ve o logra** quien usa el producto; el cómo cambia sin tocarlo.
   Si cambia un compromiso, el escenario se actualiza en el mismo PR.
+- **Valor, no sólo control.** Toda fase o capacidad tiene al menos un escenario en el que la
+  app crea o muestra algo. Todo escenario que aprueba, rechaza o pasa un check nombra el
+  entregable y su formato ("apruebo el guion en markdown de 600 palabras", no "apruebo la
+  fase"). Una épica cuyos escenarios son todos de revisar o aprobar no se acuerda así.
 - Un escenario por comportamiento. Los ejemplos concretos (nombres, cantidades) ayudan; las
   variantes técnicas (límites de permisos, formatos) van a tests unitarios o de reglas.
 - La herramienta de ejecución se incorpora con la skill
