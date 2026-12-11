@@ -37,7 +37,7 @@ sección `## 📖 Escenarios` anterior; nunca editarla a mano.
 
 | Paquete | Versión | Fuente | Licencia |
 | --- | --- | --- | --- |
-| `gherkin-official` (PyPI) | 43.1.0 | [cucumber/gherkin](https://github.com/cucumber/gherkin) tag `v43.1.0`, commit `13ea4f0e57c87d4ccdd6b133bc1a9ed56cd8c887` | MIT |
+| `gherkin-official` (PyPI) | 43.1.0 | [cucumber/gherkin](https://github.com/cucumber/gherkin) tag `v43.1.0`, commit `26347ace90ba6303e313779cbaaf813dd3df043a` | MIT |
 
 La versión exacta va en la cabecera PEP 723 del script y `scripts/escenarios-md.lock` fija
 hashes de ella y de su dependencia; `uv run --locked` falla si no coinciden. Para subirla:

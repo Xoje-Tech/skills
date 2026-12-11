@@ -296,6 +296,9 @@ class EscenariosMdTest(unittest.TestCase):
         lock = (SCRIPTS / "escenarios-md.lock").read_text()
         self.assertRegex(lock, r'name = "gherkin-official"\nversion = "43\.1\.0"')
         self.assertTrue(re.search(r"sha256:[0-9a-f]{64}", lock))
+        doc = (SCRIPTS.parent / "references" / "escenarios-md.md").read_text()
+        # The upstream commit of tag v43.1.0, not the annotated tag object 13ea4f0e.
+        self.assertIn("commit `26347ace90ba6303e313779cbaaf813dd3df043a`", doc)
 
 
 if __name__ == "__main__":
