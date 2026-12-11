@@ -199,7 +199,7 @@ class EscenariosMdTest(unittest.TestCase):
         features = self.repo / FEATURES
         features.mkdir(parents=True)
         git(self.repo, "init", "-q", "-b", "main")
-        git(self.repo, "config", "user.email", "test@example.invalid")
+        git(self.repo, "config", "user.email", "t@users.noreply.github.com")
         git(self.repo, "config", "user.name", "test")
         for f in (FIXTURES / "base").glob("*.feature"):
             shutil.copy(f, features / f.name)
