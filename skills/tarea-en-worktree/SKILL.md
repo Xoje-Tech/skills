@@ -65,6 +65,10 @@ El worker es siempre pi.
      --issue <n> --handoff <archivo-traspaso>
    ```
 
+   El traspaso nombra las skills cuyo criterio de terminado aplica (por ejemplo
+   `disenar-interfaz-web` si el cambio toca UI o diseño): con esa lista se contrasta el
+   reporte en el paso 6.
+
    Crea el worktree (o usa el que ya tiene esa rama), espera a que termine el setup y el
    shell quede quieto, manda una sola línea (`pi @<archivo>`) y comprueba que pi arrancó
    (el título de la terminal pasa a `π`). Nunca escribe nada en el shell antes de pi: un
@@ -102,7 +106,10 @@ El worker es siempre pi.
    también cuando el PR queda `BEHIND` o `DIRTY` frente a la rama base: si sólo espera
    "verde y al día" y el worker está quieto, se cuelga sin avisar.
 6. **Verificar antes de pedir el merge.** Con el worker en "listo para merge", el orquestador
-   comprueba por su cuenta: la verificación completa del proyecto en el worktree, cada
+   contrasta primero su reporte con el criterio de terminado (sección "Reporte") de cada
+   skill que nombra el traspaso. Un "not done yet", "pendiente" o "queda para después" que
+   el issue o el humano no autorizaron es un stop: vuelve al worker y el PR no se presenta
+   como listo. Después comprueba por su cuenta: la verificación completa del proyecto en el worktree, cada
    escenario que cita el issue recorrido sobre el producto (suite de aceptación o, si aún no
    es ejecutable, a mano o en el navegador) y, si el cambio es de seguridad, un verificador
    independiente. Los tests de regresión que escriba un verificador entran en el PR (se los
@@ -166,7 +173,10 @@ El worker es siempre pi.
    - Nunca pruebas de estrés de CPU (`yes`, `stress`), ni `uv sync` o `npm ci` fuera del
      setup del worktree: la máquina la comparten varios workers.
 5. **Parar en "listo para merge"** y reportar al orquestador: URL del PR, estado de los checks
-   y criterios cubiertos y pendientes. Nunca mergear.
+   y criterios cubiertos y pendientes. Antes, recorrer el criterio de terminado (sección
+   "Reporte") de cada skill aplicada y marcar cada punto como hecho o bloqueado con motivo.
+   "Pendiente para otro issue" sólo vale si el issue o el humano lo dicen de forma explícita;
+   si no, se hace o es un bloqueo. Nunca mergear.
 6. **Fuera del alcance.** El worker no decide ampliar el issue; según el caso:
    - **Una mejora o funcionalidad extra que parece valiosa:** no implementarla. Proponerla al
      orquestador (qué, por qué, costo); el orquestador y el humano la evalúan y, si va, es otro
