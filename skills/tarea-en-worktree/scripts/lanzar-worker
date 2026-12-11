@@ -7,18 +7,30 @@
 #
 # Usage:
 #   lanzar-worker --repo <path> --name <name> --branch <branch> --handoff <file>
-#                 [--issue <n>] [--timeout <s>] [--quiet <s>]
+#                 [--base <ref>] [--issue <n>] [--timeout <s>] [--quiet <s>]
+#                 [--guardrails-pin <file>]
+#   lanzar-worker --check-guardrails [--guardrails-pin <file>]
 #
-# Exit codes: 0 pi started; 2 bad arguments; 3 pi already runs there (nothing sent);
-# 4 timeout (shell never idle, or pi did not start); 5 orca failed.
+# --base: ref the new worktree starts from, after `git fetch origin` (default
+#   origin/develop when it exists, else the remote default branch).
+# Guardrails proof: before launching (and alone with --check-guardrails, to run when the
+#   worker ends) it reads the pin file, one line `<sha256>  <config path>`, kept by the
+#   owner outside every repo. The config must exist, not be writable by group/others and
+#   match the sha256; the pin file must not be writable by group/others either.
 #
-# Env: WORKER_POLL (seconds between polls, default 1).
+# Exit codes: 0 pi started (or guardrails ok); 2 bad arguments; 3 pi already runs there
+# (nothing sent); 4 timeout (shell never idle, or pi did not start); 5 orca or git
+# failed; 6 guardrails proof failed (nothing created or sent).
+#
+# Env: WORKER_POLL (seconds between polls, default 1), WORKER_GUARDRAILS_PIN (pin file,
+# same as --guardrails-pin).
 set -euo pipefail
 
-usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 die() { local code=$1; shift; echo "lanzar-worker: $*" >&2; exit "$code"; }
 
-repo="" name="" branch="" handoff="" issue="" timeout=600 quiet=5
+repo="" name="" branch="" handoff="" issue="" base="" timeout=600 quiet=5
+pin=${WORKER_GUARDRAILS_PIN:-} check_only=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) repo=$2; shift 2 ;;
@@ -26,12 +38,48 @@ while [ $# -gt 0 ]; do
     --branch) branch=$2; shift 2 ;;
     --handoff) handoff=$2; shift 2 ;;
     --issue) issue=$2; shift 2 ;;
+    --base) base=$2; shift 2 ;;
+    --guardrails-pin) pin=$2; shift 2 ;;
+    --check-guardrails) check_only=1; shift ;;
     --timeout) timeout=$2; shift 2 ;;
     --quiet) quiet=$2; shift 2 ;;
     -h|--help) usage ;;
     *) echo "lanzar-worker: opción desconocida: $1" >&2; usage ;;
   esac
 done
+# Guardrails proof. Prints why it failed; never names the config in the command line.
+check_guardrails() {
+  [ -n "$pin" ] || die 6 "falta el archivo de pin de guardrails (--guardrails-pin o WORKER_GUARDRAILS_PIN)"
+  python3 - "$pin" <<'PY' || die 6 "prueba de guardrails fallida; no se lanzó nada"
+import hashlib, os, stat, sys
+def bad(msg):
+    print("lanzar-worker: " + msg, file=sys.stderr); sys.exit(1)
+def not_shared_writable(path, what):
+    try:
+        mode = os.stat(path).st_mode
+    except OSError:
+        bad(f"no existe {what}: {path}")
+    if mode & (stat.S_IWGRP | stat.S_IWOTH):
+        bad(f"{what} es escribible por grupo u otros: {path}")
+pin = sys.argv[1]
+not_shared_writable(pin, "el archivo de pin")
+try:
+    digest, _, config = open(pin).read().strip().partition(" ")
+except OSError:
+    bad(f"no se puede leer el archivo de pin: {pin}")
+config = os.path.expanduser(config.strip())
+if len(digest) != 64 or not config:
+    bad(f"el archivo de pin no tiene la forma '<sha256>  <ruta>': {pin}")
+not_shared_writable(config, "la config de guardrails")
+with open(config, "rb") as f:
+    actual = hashlib.sha256(f.read()).hexdigest()
+if actual != digest.lower():
+    bad(f"la config de guardrails no coincide con el sha256 fijado: {config}")
+PY
+  echo "guardrails ok"
+}
+
+if [ "$check_only" -eq 1 ]; then check_guardrails; exit 0; fi
 [ -n "$repo" ] && [ -n "$name" ] && [ -n "$branch" ] && [ -n "$handoff" ] || usage
 [ -f "$handoff" ] || die 2 "no existe el archivo de traspaso: $handoff"
 case "$handoff" in /*) ;; *) handoff="$PWD/$handoff" ;; esac
@@ -39,6 +87,7 @@ case "$handoff" in *[[:space:]\$\'\"\(\)\;\&\|\<\>\`]*)
   die 2 "la ruta del traspaso tiene caracteres que el shell interpreta: $handoff" ;;
 esac
 poll=${WORKER_POLL:-1}
+check_guardrails
 
 orca_json() { command orca "$@" --json || die 5 "falló: orca $*"; }
 
@@ -81,12 +130,24 @@ print("\n".join(line for line in tail if line.strip())[-800:])
 
 path=$(worktree_path)
 if [ -z "$path" ]; then
-  args=(worktree create --repo "path:$repo" --name "$name" --branch "$branch" --setup run)
+  git -C "$repo" fetch -q origin || die 5 "falló git fetch origin en $repo"
+  if [ -z "$base" ]; then
+    if git -C "$repo" rev-parse --verify -q refs/remotes/origin/develop >/dev/null; then
+      base=origin/develop
+    else
+      base=$(git -C "$repo" symbolic-ref -q --short refs/remotes/origin/HEAD) ||
+        die 2 "no hay origin/develop ni origin/HEAD en $repo; pasá --base"
+    fi
+  fi
+  git -C "$repo" rev-parse --verify -q "$base^{commit}" >/dev/null ||
+    die 2 "la base no existe en $repo: $base"
+  args=(worktree create --repo "path:$repo" --name "$name" --branch "$branch"
+        --base-branch "$base" --setup run)
   [ -n "$issue" ] && args+=(--issue "$issue")
   orca_json "${args[@]}" >/dev/null
   path=$(worktree_path)
   [ -n "$path" ] || die 5 "orca creó el worktree pero no aparece en la rama $branch"
-  echo "worktree creado: $path"
+  echo "worktree creado: $path (base $base)"
 else
   echo "worktree existente: $path"
 fi

@@ -65,6 +65,18 @@ El worker es siempre pi.
      --issue <n> --handoff <archivo-traspaso>
    ```
 
+   Antes de crear nada hace la **prueba de guardrails**: lee el archivo de pin que indica
+   `WORKER_GUARDRAILS_PIN` (o `--guardrails-pin`), una línea `<sha256>  <ruta de la config>`
+   que el dueño guarda fuera de todo repo. La config de guardrails de pi tiene que existir,
+   no ser escribible por grupo ni otros y coincidir con ese sha256; el pin tampoco puede ser
+   escribible por grupo ni otros. Si algo falla sale con 6 sin crear ni enviar nada. La
+   ruta de la config nunca va en el comando: sólo la conoce el pin.
+
+   Con un worktree nuevo hace `git fetch origin` y lo crea desde `--base <ref>` (por defecto
+   `origin/develop` si existe, si no la rama por defecto del remoto) con
+   `orca worktree create --base-branch`: la rama de integración trae la config del proyecto
+   que el worker necesita.
+
    El traspaso nombra las skills cuyo criterio de terminado aplica (por ejemplo
    `disenar-interfaz-web` si el cambio toca UI o diseño): con esa lista se contrasta el
    reporte en el paso 6.
@@ -74,23 +86,24 @@ El worker es siempre pi.
    (el título de la terminal pasa a `π`). Nunca escribe nada en el shell antes de pi: un
    texto suelto en un shell que todavía corre el setup se ejecuta como comando. Sale con 0
    si pi arrancó, 3 si pi ya corría (no envía nada), 4 si el shell no quedó listo o pi no
-   arrancó (muestra la pantalla) y 5 si falló `orca`.
+   arrancó (muestra la pantalla), 5 si falló `orca` o `git` y 6 si falló la prueba de
+   guardrails.
 
    El traspaso va siempre como archivo, nunca como texto en `--prompt`: Orca escribe el
    comando en el shell (fish, zsh…) y caracteres como `(`, `$` o comillas lo rompen.
-   `<tipo>` es el de Conventional Commits (`feat`, `fix`, `docs`, `ci`…). Sin
-   `--base-branch`, Orca parte de la rama base del repo.
+   `<tipo>` es el de Conventional Commits (`feat`, `fix`, `docs`, `ci`…).
 4. **Confirmar el arranque.** Con salida distinta de 0, leer el motivo, corregir y relanzar;
    no reportar el lanzamiento hasta que `lanzar-worker` diga `pi arrancó`.
 5. **Vigilar al worker** hasta que reporte "listo para merge". El traspaso lleva la
    autorización explícita de commit, push y PR: sin ella el harness del worker (pi) para
    antes de publicar. Vigilar con [`vigilar-workers`](scripts/vigilar-workers) en segundo
    plano (`vigilar-workers --interval 60`, o `--once` en un bucle propio): imprime una
-   línea por evento nuevo, sin repetir mientras dure:
+   línea por evento nuevo, sin repetir mientras dure. `--root <ruta>` limita a los workers
+   cuyo worktree es esa ruta o está debajo:
 
    | Evento | Qué detecta | Qué hacer |
    | --- | --- | --- |
-   | `selector` | Un worker muestra un selector (`navigate`, `enter select`, `Type something`) | Leer la pantalla; es una decisión o un permiso |
+   | `selector` | Un worker muestra un selector (`navigate`, `enter select`, `Type something`) o un cartel del harness (`Allow …?`) | Leer la pantalla; es una decisión o un permiso |
    | `quieto` | `waiting for input` varias rondas seguidas | Ver abajo |
    | `load` | Carga a 15 minutos por encima de 30 | No lanzar más workers; buscar la causa |
    | `estres` | Un proceso `yes`, `stress` o `stress-ng` vivo | Lo mata si corre dentro de un worktree de worker; si es ajeno, sólo avisa |
@@ -128,6 +141,8 @@ El worker es siempre pi.
      comentario que enlace el PR.
    - Poner al día los demás PRs abiertos de la épica (`gh pr update-branch <pr>`, sin forzar);
      si hay conflictos, pedírselo a su worker.
+   - Repetir la prueba de guardrails (`lanzar-worker --check-guardrails`): si falla, la
+     config cambió mientras corría el worker; avisar al humano antes de mergear.
    - Cerrar el worktree en este orden, que es el de la guía de Orca (`orca skills get orca-cli`):
      1. `orca terminal close --worktree path:<ruta> --all`: detiene el agente y sus shells.
      2. `orca worktree rm --worktree path:<ruta> --delete-branch`.
@@ -166,8 +181,11 @@ El worker es siempre pi.
      rama se pone al día con `git merge origin/<base>`.
 4. **Entorno compartido.** El worktree es el único lugar propio; la máquina, el resto del
    disco y los otros repos son de todos:
-   - Sin `rm -rf` fuera del worktree: para temporales, `mktemp -d` (o `tmp_path` en pytest)
-     y no borrarlo; el harness pide permiso para cada borrado y eso frena al worker.
+   - Nunca `rm` (con o sin `-rf`) de una ruta absoluta fuera del worktree o de la carpeta
+     propia de `mktemp -d`, ni siquiera algo inofensivo como `/dev/null`. Antes de un `rm`
+     con variables, comprobar que no estén vacías (`rm -r -- "${dir:?}/x"`). Para
+     temporales, `mktemp -d` (o `tmp_path` en pytest) y no borrarlo; el harness pide
+     permiso para cada borrado y eso frena al worker.
    - Nunca clonar otro repo ni pasar `repository_root` a un subagente: leerlo por su ruta
      (leer no pide permiso; clonar o apuntar a otro clon sí).
    - Nunca pruebas de estrés de CPU (`yes`, `stress`), ni `uv sync` o `npm ci` fuera del

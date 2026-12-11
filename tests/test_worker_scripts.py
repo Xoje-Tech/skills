@@ -8,6 +8,7 @@ Run: python3 -m unittest discover -s tests
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import pathlib
@@ -35,6 +36,10 @@ FAKE_ORCA = textwrap.dedent(
     def out(result):
         print(json.dumps({"ok": True, "result": result}))
     cmd = args[:2]
+    if cmd == ["terminal", "list"] and "raw_list" in state:
+        print(json.dumps(state["raw_list"])); sys.exit()
+    if cmd == ["terminal", "read"] and "raw_read" in state:
+        print(json.dumps(state["raw_read"])); sys.exit()
     if cmd == ["worktree", "list"]:
         out({"worktrees": state.get("worktrees", [])})
     elif cmd == ["worktree", "create"]:
@@ -64,6 +69,26 @@ FAKE_ORCA = textwrap.dedent(
     else:
         print("fake orca: unknown " + " ".join(args), file=sys.stderr)
         sys.exit(9)
+    """
+)
+
+# Fake git: logs; `rev-parse --verify` succeeds for refs in state["refs"];
+# `symbolic-ref` prints state["origin_head"].
+FAKE_GIT = textwrap.dedent(
+    """\
+    #!/usr/bin/env python3
+    import json, os, pathlib, sys
+    base = pathlib.Path(os.environ["FAKE_DIR"])
+    state = json.loads((base / "state.json").read_text())
+    args = sys.argv[1:]
+    with open(base / "calls.log", "a") as log:
+        log.write(json.dumps(["git"] + args) + "\\n")
+    if "rev-parse" in args:
+        ref = args[-1].replace("^{commit}", "").replace("refs/remotes/", "")
+        sys.exit(0 if ref in state.get("refs", ["origin/main"]) else 1)
+    if "symbolic-ref" in args:
+        head = state.get("origin_head", "origin/main")
+        sys.exit(1) if not head else print(head)
     """
 )
 
@@ -100,6 +125,7 @@ FAKE_SYS = {
 }
 
 WT = "/work/wt/42-demo"
+FIXTURES = pathlib.Path(__file__).resolve().parent / "fixtures"
 
 
 def terminal(handle: str, title: str, path: str = WT, quiet: bool = True) -> dict:
@@ -118,7 +144,7 @@ class FakeEnv:
         self.dir = pathlib.Path(tmp.name)
         bindir = self.dir / "bin"
         bindir.mkdir()
-        fakes = {"orca": FAKE_ORCA, **{k: textwrap.dedent(v) for k, v in FAKE_SYS.items()}}
+        fakes = {"orca": FAKE_ORCA, "git": FAKE_GIT, **{k: textwrap.dedent(v) for k, v in FAKE_SYS.items()}}
         for name, body in fakes.items():
             path = bindir / name
             path.write_text(body)
@@ -127,6 +153,13 @@ class FakeEnv:
         (self.dir / "calls.log").write_text("")
         self.handoff = self.dir / "traspaso.md"
         self.handoff.write_text("Sos el worker.\n")
+        self.config = self.dir / "guardrails.json"
+        self.config.write_text('{"push": "ask"}\n')
+        self.config.chmod(0o444)
+        self.pin = self.dir / "guardrails.sha256"
+        digest = hashlib.sha256(self.config.read_bytes()).hexdigest()
+        self.pin.write_text(f"{digest}  {self.config}\n")
+        self.pin.chmod(0o444)
         self.env = {
             **os.environ,
             "PATH": f"{bindir}:{os.environ['PATH']}",
@@ -134,6 +167,7 @@ class FakeEnv:
             "WORKER_POLL": "0.05",
             "WORKER_KILL": str(bindir / "fake-kill"),
             "VIGILAR_STATE": str(self.dir / "seen"),
+            "WORKER_GUARDRAILS_PIN": str(self.pin),
         }
 
     def run(self, script: pathlib.Path, *args: str) -> subprocess.CompletedProcess:
@@ -237,6 +271,103 @@ class LanzarWorkerTest(unittest.TestCase):
         self.assertEqual(fake.calls(), [])
 
 
+    def creates(self, fake: FakeEnv) -> list[list[str]]:
+        return [c for c in fake.calls() if c[:2] == ["worktree", "create"]]
+
+    def new_worktree_state(self, **extra) -> dict:
+        return {
+            "created": {"path": WT, "branch": "refs/heads/feat/42-demo"},
+            "terminal_lists": [[terminal("term_1", "~/o/w/42-demo")],
+                               [terminal("term_1", "π - 42-demo")]],
+            **extra,
+        }
+
+    def test_base_defaults_to_origin_develop_after_fetch(self) -> None:
+        fake = FakeEnv(self, self.new_worktree_state(refs=["origin/main", "origin/develop"]))
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        create = self.creates(fake)[0]
+        self.assertEqual(create[create.index("--base-branch") + 1], "origin/develop")
+        calls = fake.calls()
+        fetch = calls.index(["git", "-C", "/work/repo", "fetch", "-q", "origin"])
+        self.assertLess(fetch, calls.index(create))
+
+    def test_base_falls_back_to_remote_default_branch(self) -> None:
+        fake = FakeEnv(self, self.new_worktree_state(refs=["origin/main"]))
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        create = self.creates(fake)[0]
+        self.assertEqual(create[create.index("--base-branch") + 1], "origin/main")
+
+    def test_explicit_base_is_passed_and_unknown_base_stops(self) -> None:
+        fake = FakeEnv(self, self.new_worktree_state(refs=["origin/main", "origin/release"]))
+        result = fake.run(LANZAR, *lanzar_args(fake), "--base", "origin/release")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        create = self.creates(fake)[0]
+        self.assertEqual(create[create.index("--base-branch") + 1], "origin/release")
+
+        fake = FakeEnv(self, self.new_worktree_state())
+        result = fake.run(LANZAR, *lanzar_args(fake), "--base", "origin/nope")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("la base no existe", result.stderr)
+        self.assertEqual(self.creates(fake), [])
+
+
+class GuardrailsTest(unittest.TestCase):
+    def assert_blocked(self, fake: FakeEnv, message: str) -> None:
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 6, result.stderr)
+        self.assertIn(message, result.stderr)
+        self.assertEqual(fake.calls(), [])
+
+    def fake(self) -> FakeEnv:
+        return FakeEnv(self, {"worktrees": [{"path": WT, "branch": "refs/heads/feat/42-demo"}],
+                              "terminal_lists": [[terminal("term_1", "~/o/w/42-demo")],
+                                                 [terminal("term_1", "π - 42-demo")]]})
+
+    def test_check_alone_passes_with_pinned_read_only_config(self) -> None:
+        fake = self.fake()
+        result = fake.run(LANZAR, "--check-guardrails")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("guardrails ok", result.stdout)
+        self.assertEqual(fake.calls(), [])
+        self.assertNotIn(str(fake.config), " ".join(["--check-guardrails"]))
+
+    def test_launch_stops_without_pin(self) -> None:
+        fake = self.fake()
+        del fake.env["WORKER_GUARDRAILS_PIN"]
+        self.assert_blocked(fake, "falta el archivo de pin")
+
+    def test_launch_stops_when_config_is_missing(self) -> None:
+        fake = self.fake()
+        fake.config.chmod(0o644)
+        fake.config.unlink()
+        self.assert_blocked(fake, "no existe la config")
+
+    def test_launch_stops_when_config_is_group_writable(self) -> None:
+        fake = self.fake()
+        fake.config.chmod(0o664)
+        self.assert_blocked(fake, "escribible por grupo u otros")
+
+    def test_launch_stops_when_pin_file_is_writable_by_others(self) -> None:
+        fake = self.fake()
+        fake.pin.chmod(0o646)
+        self.assert_blocked(fake, "escribible por grupo u otros")
+
+    def test_launch_stops_on_sha256_mismatch(self) -> None:
+        fake = self.fake()
+        fake.config.chmod(0o644)
+        fake.config.write_text('{"push": "allow"}\n')
+        fake.config.chmod(0o444)
+        self.assert_blocked(fake, "no coincide con el sha256")
+
+    def test_pin_from_option_overrides_env(self) -> None:
+        fake = self.fake()
+        fake.env["WORKER_GUARDRAILS_PIN"] = str(fake.dir / "otro.sha256")
+        result = fake.run(LANZAR, *lanzar_args(fake), "--guardrails-pin", str(fake.pin))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
 class VigilarWorkersTest(unittest.TestCase):
     def state(self, screen: str, **extra) -> dict:
         return {
@@ -261,6 +392,40 @@ class VigilarWorkersTest(unittest.TestCase):
                 self.assertIn("term_1", first[0])
                 self.assertIn("42-demo", first[0])
                 self.assertEqual(self.once(fake), [])
+
+    def real_state(self, selector: bool) -> dict:
+        """Real `orca terminal list/read --json` shapes (tests/fixtures), paths anonymized."""
+        listing = json.loads((FIXTURES / "orca-terminal-list.json").read_text())
+        read = json.loads((FIXTURES / "orca-terminal-read.json").read_text())
+        if selector:
+            read["result"]["terminal"]["tail"][-4:-2] = [
+                " Allow guarded git push?",
+                " → Allow once",
+                "   Deny",
+            ]
+        return {"raw_list": listing, "raw_read": read}
+
+    def test_real_shapes_with_root_equal_to_worktree_path(self) -> None:
+        state = self.real_state(selector=True)
+        path = state["raw_list"]["result"]["terminals"][0]["worktreePath"]
+        for root in [path, path + "/", os.path.dirname(path)]:
+            with self.subTest(root=root):
+                fake = FakeEnv(self, state)
+                result = fake.run(VIGILAR, "--once", "--root", root)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                events = result.stdout.splitlines()
+                self.assertEqual(len(events), 1, events)
+                self.assertIn("selector", events[0])
+                self.assertIn("139-docs", events[0])
+                self.assertIn("Allow guarded git push?", events[0])
+
+    def test_real_shapes_without_selector_and_other_root(self) -> None:
+        fake = FakeEnv(self, self.real_state(selector=False))
+        self.assertEqual(fake.run(VIGILAR, "--once").stdout, "")
+        fake = FakeEnv(self, self.real_state(selector=True))
+        path = json.loads((FIXTURES / "orca-terminal-list.json").read_text())[
+            "result"]["terminals"][0]["worktreePath"]
+        self.assertEqual(fake.run(VIGILAR, "--once", "--root", path + "-otro").stdout, "")
 
     def test_ignores_plain_shell_terminals(self) -> None:
         fake = FakeEnv(self, self.state("trabajando…"))
@@ -302,6 +467,17 @@ class VigilarWorkersTest(unittest.TestCase):
         kills = [c for c in fake.calls() if c[0] == "kill"]
         self.assertEqual(kills, [["kill", "101"]])
         self.assertEqual([e for e in self.once(fake) if "102" in e], [])
+
+
+class HandoffRulesTest(unittest.TestCase):
+    def test_handoff_and_skill_forbid_rm_outside_worktree(self) -> None:
+        skill = SCRIPTS.parent
+        for doc in [skill / "SKILL.md", skill / "references" / "traspaso.md"]:
+            with self.subTest(doc=doc.name):
+                text = doc.read_text()
+                self.assertIn("ruta absoluta fuera", text)
+                self.assertIn("mktemp -d", text)
+                self.assertIn(":?}", text)
 
 
 if __name__ == "__main__":
