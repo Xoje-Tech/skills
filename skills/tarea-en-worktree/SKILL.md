@@ -103,7 +103,8 @@ El worker es siempre pi.
    `WORKER_PROJECT_NUMBER`), igual que los repos de la cola (`WORKER_QUEUE_REPOS`, por
    defecto el del lanzamiento). Sólo con el OK explícito del humano,
    `--forzar "<motivo>"` lanza igual y comenta el motivo y las negativas en el issue. Cuando
-   pi arranca, mueve el ítem a `En curso`.
+   pi arranca, mueve el ítem a `En curso`. Sin `--issue` no hay dónde comentar: el motivo de un `--forzar` de mantenimiento va
+   en el reporte diario.
 
    El traspaso va siempre como archivo, nunca como texto en `--prompt`: Orca escribe el
    comando en el shell (fish, zsh…) y caracteres como `(`, `$` o comillas lo rompen.

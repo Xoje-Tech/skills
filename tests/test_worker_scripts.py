@@ -509,6 +509,31 @@ class LaunchRefusalsTest(unittest.TestCase):
         self.assertFalse([c for c in fake.calls() if c[:2] == ["worktree", "create"]])
 
 
+    def test_check_guardrails_ignores_project_config(self) -> None:
+        fake = self.fake()
+        for k in ("WORKER_PROJECT_OWNER", "WORKER_PROJECT_NUMBER", "WORKER_QUEUE_REPOS"):
+            del fake.env[k]
+        fake.env["RITMO_AHORA"] = "23:00"
+        result = fake.run(LANZAR, "--check-guardrails")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse([c for c in fake.calls() if c[:1] == ["gh"]])
+
+    def test_guardrails_fail_before_any_gh_call(self) -> None:
+        fake = self.fake(items=self.items_with_etapa("Borrador"))
+        fake.pin.chmod(0o600)
+        fake.pin.write_text("0" * 64 + "  /nonexistent\n")
+        self.assertEqual(fake.run(LANZAR, *lanzar_args(fake)).returncode, 6)
+        self.assertFalse([c for c in fake.calls() if c[:1] == ["gh"]])
+
+    def test_first_refusal_code_wins_and_all_are_listed(self) -> None:
+        pis = [terminal(f"t{i}", "π", path=f"/work/wt/w{i}") for i in range(3)]
+        fake = self.fake(items=self.items_with_etapa("Borrador"), all_terminals=pis)
+        fake.env["RITMO_AHORA"] = "20:00"
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 7, result.stderr)
+        for reason in ["Etapa = Borrador", "fuera del bloque", "ya corren 3 workers"]:
+            self.assertIn(reason, result.stderr)
+
 class GuardrailsTest(unittest.TestCase):
     def assert_blocked(self, fake: FakeEnv, message: str) -> None:
         result = fake.run(LANZAR, *lanzar_args(fake))

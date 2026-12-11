@@ -18,7 +18,7 @@ Fuera de alcance: <lo que el issue excluye>.
 Skills cuyo criterio de terminado aplica: <skill 1, skill 2…>. Antes de reportar, recorré la
 sección "Reporte" de cada una y marcá cada punto hecho o bloqueado con motivo.
 
-Autorización: el humano aprobó este lanzamiento. Estás autorizado a commitear, pushear esta
+Autorización: el issue está listo (o el lanzamiento se forzó con el OK del humano). Estás autorizado a commitear, pushear esta
 rama, abrir el PR y corregirlo hasta que quede listo para merge, sin pedir permiso para eso.
 Sólo el merge queda fuera. No termines tu turno hasta reportar "listo para merge" o un
 consentimiento o permiso que sólo el humano puede dar (dilo de forma explícita).
