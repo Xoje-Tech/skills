@@ -63,6 +63,7 @@ vive en ese proyecto.
 | `gestionar-skills-apm` | Skills de un proyecto con APM: fijar a SHA, instalar en un directorio vacío, auditar en copia limpia y escanear con baseline |
 | `glitchtip-self-hosting` | Levantar, configurar y actualizar GlitchTip propio con Docker Compose y PostgreSQL (incluye el paso de 6.x a 7.x) |
 | `arquitectura-puertos-adaptadores` | Dominio aislado de la infraestructura con puertos y adaptadores, y un test que hace cumplir la frontera |
+| `disenar-interfaz-web` | Proceso de calidad de UI web: `DESIGN.md`, mapa de flujos con test de alcanzabilidad, impeccable, axe y capturas en 375-768-1280, Leyes de UX en el PR |
 | `componente-ui-storybook` | Componente React compartido con story por estado y revisión de accesibilidad |
 | `desarrollar-python` | Implementar Python respetando el stack y los contratos; validación y base de herramientas según alcance |
 | `verificar-python` | Revisar Python y comprobar cambios con pruebas proporcionales, ejecución segura y evidencia explícita |
