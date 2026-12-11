@@ -23,7 +23,9 @@ worker.
 
 **Al empezar cada sesión**, leer el reloj con [`scripts/ritmo`](scripts/ritmo) (imprime el
 bloque actual y el siguiente; `--bloque` sólo la clave), decir en qué bloque estamos y hacer
-sólo lo que le corresponde. Los workers nunca corren sin atender fuera del bloque de
+sólo lo que le corresponde. El script es la única fuente de los horarios: `lanzar-worker`
+no los repite, le pregunta `ritmo --bloque` (ver
+[tarea en worktree](../tarea-en-worktree/SKILL.md) para cómo lo encuentra). Los workers nunca corren sin atender fuera del bloque de
 desarrollo ni de noche. La ventana de 5 horas de uso del modelo empieza con el primer
 lanzamiento; el chat de la sesión de definir gasta el mismo presupuesto.
 
@@ -38,7 +40,8 @@ tablero y sus comandos: [tablero Trabajo](references/tablero-trabajo.md).
 `lanzar-worker` rechaza (sin crear ni enviar nada) un issue que no esté listo, un lanzamiento
 fuera del bloque de desarrollo, una cola de 5 o más PRs y un cuarto worker. Sólo se fuerza con
 el OK explícito del humano, con `--forzar "<motivo>"`, que deja el motivo como comentario en
-el issue (sin issue, mantenimiento, el motivo va al reporte diario).
+el issue. Todo lanzamiento, también el de mantenimiento, va con su issue: sin `--issue` no se
+lanza, ni forzado.
 
 ## Carril de dudas
 
@@ -64,7 +67,9 @@ En duda entre dos niveles, el más alto.
 ## Cola de revisión
 
 Como mucho **3 workers** a la vez y ningún lanzamiento nuevo mientras **5 o más PRs no
-borrador** esperan revisión del humano en los repos configurados. Con la cola llena, el
+borrador** esperan revisión del humano en los repos configurados. Los PRs de bots
+(release-please y cualquier autor bot) no cuentan; tampoco cuentan como workers la sesión
+del orquestador ni las del humano, sólo los lanzados con `lanzar-worker`. Con la cola llena, el
 bloque de desarrollo se dedica a cuidar los PRs abiertos y a mergear los de nivel bajo.
 
 ## Reporte diario
@@ -79,8 +84,8 @@ humano en `machine/agent-logs/daily/<YYYY-MM-DD>.md`. La ruta del vault es confi
 Terminado significa, cada punto hecho o bloqueado con motivo:
 
 - El bloque actual se dijo al empezar y lo hecho le correspondía.
-- Cada issue lanzado estaba en `Listo` o tiene su `--forzar` con motivo en el issue
-  (o en el reporte diario, si no hay issue).
+- Cada lanzamiento tiene su issue, que estaba en `Listo` o tiene su `--forzar` con motivo
+  en el issue.
 - Cada duda está decidida y anotada (técnica) o etiquetada `duda-producto` (producto).
 - Cada merge del orquestador es de nivel bajo y figura en el reporte diario.
 - El reporte diario está en el chat y en el vault.

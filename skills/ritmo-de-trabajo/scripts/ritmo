@@ -3,7 +3,8 @@
 
 Usage: ritmo [--bloque]
   --bloque  print only the key of the current block (daily, merge, desarrollo,
-            definir or fuera), for scripts.
+            definir or fuera), for scripts. lanzar-worker (skill tarea-en-worktree)
+            reads it: BLOQUES below are the only block times.
 Env: RITMO_AHORA=HH:MM fixes the clock (tests, planning).
 Exit codes: 0 ok; 2 bad arguments or bad RITMO_AHORA.
 """
