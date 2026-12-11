@@ -60,7 +60,7 @@ vive en ese proyecto.
 | `retrospectiva-epica` | Sólo a pedido: retrospectiva al cerrar una épica (valor contra escenarios, vocabulario, orquestación) sobre `retro`, con acciones antes de la épica siguiente |
 | `incorporar-tecnologia` | Sumar una dependencia, servicio, action o MCP: oficial primero, fijado a SHA, con aprobación; incluye el catálogo de fuentes ya revisadas |
 | `cambiar-reglas-firestore` | Cambiar `firestore.rules` con test que falla primero, casos obligatorios y auditoría adversarial |
-| `gestionar-skills-apm` | Skills de un proyecto con APM: fijar a SHA, instalar en un directorio vacío, auditar en copia limpia y escanear con baseline |
+| `gestionar-skills-apm` | Skills de un proyecto con APM: fijar a SHA, instalar en un directorio vacío, auditar en copia limpia, escanear con baseline y plantillas de actualización automática (chequeo al iniciar sesión y workflow `skills-bump.yml`) |
 | `glitchtip-self-hosting` | Levantar, configurar y actualizar GlitchTip propio con Docker Compose y PostgreSQL (incluye el paso de 6.x a 7.x) |
 | `arquitectura-puertos-adaptadores` | Dominio aislado de la infraestructura con puertos y adaptadores, y un test que hace cumplir la frontera |
 | `disenar-interfaz-web` | Proceso de calidad de UI web: `DESIGN.md`, mapa de flujos con test de alcanzabilidad, impeccable, axe y capturas en 375-768-1280, Leyes de UX en el PR |

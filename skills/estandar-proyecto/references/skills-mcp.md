@@ -13,6 +13,9 @@
 - **Chequeo de drift** como comando (`skills:check` o equivalente) que falla si lo desplegado
   no coincide con el manifiesto o trae Unicode oculto. Opcional: escaneo estático de las skills.
 - Procedimiento detallado con APM: skill `gestionar-skills-apm`.
+- Un repo nuevo copia las plantillas de `gestionar-skills-apm` (`assets/`): `skills:check`,
+  `skills:install`, el chequeo al iniciar sesión desde el setup del worktree y el workflow
+  `skills-bump.yml` que propone subir el pin de las skills de la organización.
 - Las skills globales de la organización viven en su repo canónico; el proyecto las referencia,
   no las copia.
 - Agregar, mover o quitar una skill es un cambio de comportamiento del agente: commit propio

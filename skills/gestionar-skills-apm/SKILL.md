@@ -1,6 +1,6 @@
 ---
 name: gestionar-skills-apm
-description: Gestiona las skills de agente de un proyecto con APM (Agent Package Manager) sin perder lo versionado. Cubre manifiesto y lockfile, skills propias con fuente separada de lo desplegado, agregar, actualizar o quitar una skill de terceros fijada a commit, auditoría de drift en copia limpia y escaneo de seguridad con baseline. Úsala al tocar `apm.yml`, `apm.lock.yaml`, la carpeta fuente de skills propias o `.agents/skills/`, o al preparar los comandos de skills de un repo nuevo.
+description: Gestiona las skills de agente de un proyecto con APM (Agent Package Manager) sin perder lo versionado. Cubre manifiesto y lockfile, skills propias con fuente separada de lo desplegado, agregar, actualizar o quitar una skill de terceros fijada a commit, auditoría de drift en copia limpia, escaneo de seguridad con baseline y actualización automática del pin con plantillas. Úsala al tocar `apm.yml`, `apm.lock.yaml`, la carpeta fuente de skills propias o `.agents/skills/`, al preparar los comandos de skills de un repo nuevo o al subir la versión de APM.
 ---
 
 # Gestionar skills con APM
@@ -31,6 +31,11 @@ desplegado (`.agents/skills/`) y los baselines de escaneo. No se versionan `apm_
 | `skills:check` | `apm audit --ci` en una **copia limpia** (ver abajo). Falla ante drift, Unicode oculto o manifiesto y lock desalineados. No escribe en el checkout |
 | `skills:install` | Reconstruye un `.agents/skills/` **ausente** desde el lock, en un temporal. Si existe, sólo audita: nunca corrige drift en silencio |
 | `skills:scan` | Escaneo estático de seguridad, una skill por vez, contra baseline ([escaneo](references/escaneo.md)) |
+
+Un repo nuevo **copia las plantillas** de [`assets/`](assets/) (los dos primeros comandos, el
+chequeo al iniciar sesión y el workflow `skills-bump.yml` que propone subir el pin de
+`Xoje-Tech/skills`); destinos, decisiones del owner y plan de subida de APM en
+[actualización automática](references/auto-update.md).
 
 ### Auditoría en copia limpia
 

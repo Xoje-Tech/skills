@@ -1,0 +1,68 @@
+# Proposes a PR that bumps the Xoje-Tech/skills pins in apm.yml to the tip of main.
+# Copy to .github/workflows/skills-bump.yml; needs scripts/skills/{bump,check}.sh and .apm-version.
+# Only the GITHUB_TOKEN of this repo is used: no cross-repo token.
+#
+# Owner decisions (see gestionar-skills-apm, references/auto-update.md):
+# - Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests"
+#   has to be on, or the PR step fails.
+# - A PR opened with GITHUB_TOKEN does not trigger other workflows, so its CI does not run.
+#   To get CI, the owner creates a fine-grained token limited to this one repository
+#   (Contents and Pull requests: read and write), stores it as SKILLS_BUMP_TOKEN and
+#   replaces github.token below; or closes and reopens the PR by hand to start CI.
+name: skills-bump
+
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: skills-bump
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the pinned APM
+        run: python -m pip install "apm-cli==$(cat .apm-version)"
+      - name: Bump pins in a clean temp dir
+        id: bump
+        run: sh scripts/skills/bump.sh
+      - name: Audit the result
+        if: steps.bump.outputs.bumped == 'true'
+        run: sh scripts/skills/check.sh
+      - name: Open the PR
+        if: steps.bump.outputs.bumped == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ steps.bump.outputs.from }}
+          TO: ${{ steps.bump.outputs.to }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          branch="chore/skills-bump-${TO:0:12}"
+          if git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null; then
+            echo "$branch already exists; nothing to do"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -A apm.yml apm.lock.yaml .agents/skills
+          git commit -m "chore(skills): bump Xoje-Tech/skills to ${TO:0:7}"
+          git push origin "$branch"
+          gh pr create --base "$BASE" --head "$branch" \
+            --title "chore(skills): bump Xoje-Tech/skills to ${TO:0:7}" \
+            --body "Bumps the Xoje-Tech/skills pins from \`$FROM\` to \`$TO\`.
+
+          Installed with \`apm install --no-trust-bin\` in a clean temp dir; \`apm audit --ci\` passed there and on the checkout. Review the diff of \`.agents/skills/\` before merging: https://github.com/Xoje-Tech/skills/compare/${FROM%% *}...$TO"
