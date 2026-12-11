@@ -1,7 +1,9 @@
 """Tests for the worker scripts in skills/tarea-en-worktree/scripts/.
 
-They run each script against a fake `orca` (and fake `ps`, `lsof`, `sysctl`, `kill`)
-placed first in PATH. Each fake reads a JSON state file and logs its calls.
+They run each script against a fake `orca`, `gh` and `git` (and fake `ps`, `lsof`,
+`sysctl`, `kill`) placed first in PATH. The fake `gh` answers with the real shapes of
+`gh project item-list/field-list/view --format json`, `gh issue view --json` and
+`gh pr list --json` (tests/fixtures/gh-*.json, captured read-only and anonymized). Each fake reads a JSON state file and logs its calls.
 
 Run: python3 -m unittest discover -s tests
 """
@@ -36,6 +38,9 @@ FAKE_ORCA = textwrap.dedent(
     def out(result):
         print(json.dumps({"ok": True, "result": result}))
     cmd = args[:2]
+    # lanzar-worker counts workers with a plain `terminal list`; default: none running.
+    if cmd == ["terminal", "list"] and "--worktree" not in args and "all_terminals" in state:
+        out({"terminals": state.get("all_terminals", [])}); sys.exit()
     if cmd == ["terminal", "list"] and "raw_list" in state:
         print(json.dumps(state["raw_list"])); sys.exit()
     if cmd == ["terminal", "read"] and "raw_read" in state:
@@ -86,9 +91,51 @@ FAKE_GIT = textwrap.dedent(
     if "rev-parse" in args:
         ref = args[-1].replace("^{commit}", "").replace("refs/remotes/", "")
         sys.exit(0 if ref in state.get("refs", ["origin/main"]) else 1)
+    if args[-3:] == ["remote", "get-url", "origin"]:
+        print(state.get("origin_url", "https://github.com/acme/app.git")); sys.exit()
     if "symbolic-ref" in args:
         head = state.get("origin_head", "origin/main")
         sys.exit(1) if not head else print(head)
+    """
+)
+
+# Fake gh: real-shape fixtures, overridable from state.json (items, issue, prs[repo],
+# gh_fail); logs every call, with stdin for `issue comment`.
+FAKE_GH = textwrap.dedent(
+    """\
+    #!/usr/bin/env python3
+    import json, os, pathlib, sys
+    base = pathlib.Path(os.environ["FAKE_DIR"])
+    fixtures = pathlib.Path(os.environ["FAKE_FIXTURES"])
+    state = json.loads((base / "state.json").read_text())
+    args = sys.argv[1:]
+    entry = ["gh"] + args
+    if args[:2] == ["issue", "comment"]:
+        entry.append("stdin=" + sys.stdin.read())
+    with open(base / "calls.log", "a") as log:
+        log.write(json.dumps(entry) + "\\n")
+    if state.get("gh_fail"):
+        print("gh: HTTP 401", file=sys.stderr); sys.exit(1)
+    def fixture(name):
+        return json.loads((fixtures / name).read_text())
+    cmd = args[:2]
+    if cmd == ["repo", "view"]:
+        print(json.dumps({"nameWithOwner": "acme/app"}))
+    elif cmd == ["issue", "view"]:
+        print(json.dumps(state.get("issue", fixture("gh-issue-view.json"))))
+    elif cmd == ["project", "item-list"]:
+        print(json.dumps(state.get("items", fixture("gh-project-item-list.json"))))
+    elif cmd == ["project", "field-list"]:
+        print(json.dumps(fixture("gh-project-field-list.json")))
+    elif cmd == ["project", "view"]:
+        print(json.dumps(fixture("gh-project-view.json")))
+    elif cmd == ["pr", "list"]:
+        repo = args[args.index("-R") + 1]
+        print(json.dumps(state.get("prs", {}).get(repo, fixture("gh-pr-list.json"))))
+    elif cmd in (["project", "item-edit"], ["issue", "comment"]):
+        pass
+    else:
+        print("fake gh: unknown " + " ".join(args), file=sys.stderr); sys.exit(9)
     """
 )
 
@@ -144,7 +191,7 @@ class FakeEnv:
         self.dir = pathlib.Path(tmp.name)
         bindir = self.dir / "bin"
         bindir.mkdir()
-        fakes = {"orca": FAKE_ORCA, "git": FAKE_GIT, **{k: textwrap.dedent(v) for k, v in FAKE_SYS.items()}}
+        fakes = {"orca": FAKE_ORCA, "git": FAKE_GIT, "gh": FAKE_GH, **{k: textwrap.dedent(v) for k, v in FAKE_SYS.items()}}
         for name, body in fakes.items():
             path = bindir / name
             path.write_text(body)
@@ -168,9 +215,17 @@ class FakeEnv:
             "WORKER_KILL": str(bindir / "fake-kill"),
             "VIGILAR_STATE": str(self.dir / "seen"),
             "WORKER_GUARDRAILS_PIN": str(self.pin),
+            "FAKE_FIXTURES": str(FIXTURES),
+            "WORKER_PROJECT_OWNER": "acme",
+            "WORKER_PROJECT_NUMBER": "4",
+            "WORKER_QUEUE_REPOS": "acme/app,acme/other",
+            "RITMO_AHORA": "10:00",
         }
 
     def run(self, script: pathlib.Path, *args: str) -> subprocess.CompletedProcess:
+        state = json.loads((self.dir / "state.json").read_text())
+        if script == LANZAR and "all_terminals" not in state:
+            self.set_state(all_terminals=[])  # worker count: none running
         return subprocess.run(
             [str(script), *args], env=self.env, capture_output=True, text=True, timeout=30
         )
@@ -311,6 +366,147 @@ class LanzarWorkerTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("la base no existe", result.stderr)
         self.assertEqual(self.creates(fake), [])
+
+
+class LaunchRefusalsTest(unittest.TestCase):
+    """Rhythm refusals: nothing is fetched, created, sent, moved or commented."""
+
+    def fake(self, **extra) -> FakeEnv:
+        return FakeEnv(self, {
+            "created": {"path": WT, "branch": "refs/heads/feat/42-demo"},
+            "terminal_lists": [[terminal("term_1", "~/o/w/42-demo")],
+                               [terminal("term_1", "π - 42-demo")]],
+            **extra,
+        })
+
+    def items_with_etapa(self, etapa: str) -> dict:
+        items = json.loads((FIXTURES / "gh-project-item-list.json").read_text())
+        items["items"][0]["etapa"] = etapa
+        return items
+
+    def assert_refused(self, fake: FakeEnv, code: int, message: str, *extra: str) -> None:
+        result = fake.run(LANZAR, *lanzar_args(fake), *extra)
+        self.assertEqual(result.returncode, code, result.stderr)
+        self.assertIn(message, result.stderr)
+        self.assertIn("--forzar", result.stderr)
+        mutating = (["worktree", "create"], ["terminal", "send"], ["terminal", "create"])
+        mutations = [c for c in fake.calls() if c[:2] in mutating or "fetch" in c or c[:3] in (
+            ["gh", "project", "item-edit"], ["gh", "issue", "comment"])]
+        self.assertEqual(mutations, [])
+
+    def test_ready_issue_launches_and_moves_item_to_en_curso(self) -> None:
+        fake = self.fake()
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        edits = [c for c in fake.calls() if c[:3] == ["gh", "project", "item-edit"]]
+        self.assertEqual(len(edits), 1)
+        edit = edits[0]
+        self.assertEqual(edit[edit.index("--id") + 1], "PVTI_acmeItem42")
+        self.assertEqual(edit[edit.index("--project-id") + 1], "PVT_acmeProject4")
+        self.assertEqual(edit[edit.index("--field-id") + 1], "PVTSSF_acmeField13")
+        self.assertEqual(edit[edit.index("--single-select-option-id") + 1], "opt132")
+        calls = fake.calls()
+        self.assertLess(next(i for i, c in enumerate(calls) if c[:2] == ["terminal", "send"]),
+                        calls.index(edit))
+        self.assertIn("En curso", result.stdout)
+
+    def test_refuses_issue_not_ready(self) -> None:
+        for etapa in ["Borrador", "En curso", "Hecho"]:
+            with self.subTest(etapa=etapa):
+                fake = self.fake(items=self.items_with_etapa(etapa))
+                self.assert_refused(fake, 7, f"Etapa = {etapa}")
+
+    def test_refuses_issue_missing_from_project_or_closed(self) -> None:
+        fake = self.fake(items={"items": [], "totalCount": 0})
+        self.assert_refused(fake, 7, "no está en el proyecto acme/4")
+        issue = json.loads((FIXTURES / "gh-issue-view.json").read_text())
+        issue["state"] = "CLOSED"
+        self.assert_refused(self.fake(issue=issue), 7, "está cerrado")
+
+    def test_refuses_without_issue(self) -> None:
+        fake = self.fake()
+        args = lanzar_args(fake)
+        del args[args.index("--issue"):args.index("--issue") + 2]
+        result = fake.run(LANZAR, *args)
+        self.assertEqual(result.returncode, 7, result.stderr)
+        self.assertIn("sin --issue", result.stderr)
+        self.assertFalse([c for c in fake.calls() if c[:2] == ["worktree", "create"]])
+
+    def test_refuses_outside_development_block(self) -> None:
+        for ahora in ["09:44", "15:30", "17:00", "23:10"]:
+            with self.subTest(ahora=ahora):
+                fake = self.fake()
+                fake.env["RITMO_AHORA"] = ahora
+                self.assert_refused(fake, 8, "fuera del bloque de desarrollo")
+        for ahora in ["09:45", "15:29"]:
+            with self.subTest(ahora=ahora):
+                fake = self.fake()
+                fake.env["RITMO_AHORA"] = ahora
+                self.assertEqual(fake.run(LANZAR, *lanzar_args(fake)).returncode, 0)
+
+    def pr(self, n: int, draft: bool = False) -> dict:
+        prs = json.loads((FIXTURES / "gh-pr-list.json").read_text())
+        return {**prs[0], "number": n, "isDraft": draft}
+
+    def test_refuses_when_review_queue_has_five_non_draft_prs(self) -> None:
+        fake = self.fake(prs={"acme/app": [self.pr(1), self.pr(2), self.pr(3)],
+                              "acme/other": [self.pr(4), self.pr(5)]})
+        self.assert_refused(fake, 9, "5 PRs esperan revisión")
+        repos = [c[c.index("-R") + 1] for c in fake.calls() if c[:3] == ["gh", "pr", "list"]]
+        self.assertEqual(repos, ["acme/app", "acme/other"])
+
+    def test_drafts_do_not_count_in_the_queue(self) -> None:
+        fake = self.fake(prs={"acme/app": [self.pr(1), self.pr(2), self.pr(3, draft=True)],
+                              "acme/other": [self.pr(4), self.pr(5, draft=True)]})
+        self.assertEqual(fake.run(LANZAR, *lanzar_args(fake)).returncode, 0)
+
+    def test_queue_repos_default_to_the_launch_repo(self) -> None:
+        fake = self.fake()
+        del fake.env["WORKER_QUEUE_REPOS"]
+        self.assertEqual(fake.run(LANZAR, *lanzar_args(fake)).returncode, 0)
+        repos = [c[c.index("-R") + 1] for c in fake.calls() if c[:3] == ["gh", "pr", "list"]]
+        self.assertEqual(repos, ["acme/app"])
+
+    def test_refuses_fourth_worker(self) -> None:
+        pis = [terminal(f"term_{i}", f"π - w{i}", path=f"/work/wt/w{i}") for i in range(3)]
+        fake = self.fake(all_terminals=pis + [terminal("term_9", "~/o/w/x")])
+        self.assert_refused(fake, 10, "ya corren 3 workers")
+        fake = self.fake(all_terminals=pis[:2])
+        self.assertEqual(fake.run(LANZAR, *lanzar_args(fake)).returncode, 0)
+
+    def test_forzar_launches_and_comments_reason_on_issue(self) -> None:
+        fake = self.fake(items=self.items_with_etapa("Borrador"))
+        fake.env["RITMO_AHORA"] = "17:00"
+        result = fake.run(LANZAR, *lanzar_args(fake), "--forzar", "el humano lo pidió hoy")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        comments = [c for c in fake.calls() if c[:3] == ["gh", "issue", "comment"]]
+        self.assertEqual(len(comments), 1)
+        self.assertEqual(comments[0][3:6], ["42", "-R", "acme/app"])
+        body = comments[0][-1]
+        self.assertIn("el humano lo pidió hoy", body)
+        self.assertIn("Etapa = Borrador", body)
+        self.assertIn("fuera del bloque de desarrollo", body)
+        calls = fake.calls()
+        self.assertLess(calls.index(comments[0]),
+                        next(i for i, c in enumerate(calls) if c[:2] == ["worktree", "create"]))
+
+    def test_forzar_needs_a_reason(self) -> None:
+        fake = self.fake()
+        result = fake.run(LANZAR, *lanzar_args(fake), "--forzar", " ")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("motivo", result.stderr)
+        self.assertEqual(fake.calls(), [])
+
+    def test_missing_project_config_and_gh_failure(self) -> None:
+        fake = self.fake()
+        del fake.env["WORKER_PROJECT_NUMBER"]
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("WORKER_PROJECT_NUMBER", result.stderr)
+        fake = self.fake(gh_fail=True)
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 5, result.stderr)
+        self.assertFalse([c for c in fake.calls() if c[:2] == ["worktree", "create"]])
 
 
 class GuardrailsTest(unittest.TestCase):
@@ -478,6 +674,24 @@ class HandoffRulesTest(unittest.TestCase):
                 self.assertIn("ruta absoluta fuera", text)
                 self.assertIn("mktemp -d", text)
                 self.assertIn(":?}", text)
+
+    def test_question_lane_replaces_waiting_for_the_human(self) -> None:
+        skill = SCRIPTS.parent
+        for doc in [skill / "SKILL.md", skill / "references" / "traspaso.md"]:
+            with self.subTest(doc=doc.name):
+                text = doc.read_text()
+                self.assertIn("duda-producto", text)
+                self.assertIn("ritmo-de-trabajo", text)
+                self.assertNotIn("pará esa parte y preguntame", text)
+                self.assertNotIn("decisión que sólo el humano puede tomar", text)
+
+    def test_skill_drops_per_merge_and_per_launch_approvals(self) -> None:
+        text = (SCRIPTS.parent / "SKILL.md").read_text()
+        for gone in ["Tres aprobaciones", "Segunda aprobación", "Tercera aprobación",
+                     "Merge sólo con aprobación", "3 o 4 workers"]:
+            self.assertNotIn(gone, text)
+        self.assertIn("Como mucho 3 workers", text)
+        self.assertIn("--forzar", text)
 
 
 if __name__ == "__main__":

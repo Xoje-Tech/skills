@@ -1,0 +1,24 @@
+[
+  {
+    "author": {
+      "id": "MDQ6VXNlcjE=",
+      "is_bot": false,
+      "login": "acme",
+      "name": "Acme"
+    },
+    "isDraft": false,
+    "number": 177,
+    "title": "chore: sync",
+    "url": "https://github.com/acme/app/pull/177"
+  },
+  {
+    "author": {
+      "is_bot": true,
+      "login": "app/github-actions"
+    },
+    "isDraft": true,
+    "number": 176,
+    "title": "chore(main): release 0.2.0",
+    "url": "https://github.com/acme/app/pull/176"
+  }
+]

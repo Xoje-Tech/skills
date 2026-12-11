@@ -1,0 +1,111 @@
+{
+  "fields": [
+    {
+      "id": "PVTF_acmeField00",
+      "name": "Title",
+      "type": "ProjectV2Field"
+    },
+    {
+      "id": "PVTF_acmeField01",
+      "name": "Assignees",
+      "type": "ProjectV2Field"
+    },
+    {
+      "id": "PVTSSF_acmeField02",
+      "name": "Status",
+      "options": [
+        {
+          "id": "opt020",
+          "name": "Todo"
+        },
+        {
+          "id": "opt021",
+          "name": "In Progress"
+        },
+        {
+          "id": "opt022",
+          "name": "Done"
+        }
+      ],
+      "type": "ProjectV2SingleSelectField"
+    },
+    {
+      "id": "PVTF_acmeField03",
+      "name": "Labels",
+      "type": "ProjectV2Field"
+    },
+    {
+      "id": "PVTF_acmeField04",
+      "name": "Linked pull requests",
+      "type": "ProjectV2Field"
+    },
+    {
+      "id": "PVTF_acmeField05",
+      "name": "Milestone",
+      "type": "ProjectV2Field"
+    },
+    {
+      "id": "PVTF_acmeField06",
+      "name": "Repository",
+      "type": "ProjectV2Field"
+    },
+    {
+      "id": "PVTF_acmeField07",
+      "name": "Reviewers",
+      "type": "ProjectV2Field"
+    },
+    {
+      "id": "PVTF_acmeField08",
+      "name": "Parent issue",
+      "type": "ProjectV2Field"
+    },
+    {
+      "id": "PVTF_acmeField09",
+      "name": "Sub-issues progress",
+      "type": "ProjectV2Field"
+    },
+    {
+      "id": "PVTF_acmeField10",
+      "name": "Created",
+      "type": "ProjectV2Field"
+    },
+    {
+      "id": "PVTF_acmeField11",
+      "name": "Updated",
+      "type": "ProjectV2Field"
+    },
+    {
+      "id": "PVTF_acmeField12",
+      "name": "Closed",
+      "type": "ProjectV2Field"
+    },
+    {
+      "id": "PVTSSF_acmeField13",
+      "name": "Etapa",
+      "options": [
+        {
+          "id": "opt130",
+          "name": "Borrador"
+        },
+        {
+          "id": "opt131",
+          "name": "Listo"
+        },
+        {
+          "id": "opt132",
+          "name": "En curso"
+        },
+        {
+          "id": "opt133",
+          "name": "En revisión"
+        },
+        {
+          "id": "opt134",
+          "name": "Hecho"
+        }
+      ],
+      "type": "ProjectV2SingleSelectField"
+    }
+  ],
+  "totalCount": 14
+}

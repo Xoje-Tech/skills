@@ -1,19 +1,20 @@
 ---
 name: tarea-en-worktree
-description: Flujo por defecto para cualquier tarea en Orca. El orquestador (la sesión actual) toma o redacta un issue de GitHub, pide aprobación humana para crearlo, para lanzar el worker y para mergear, y crea un worktree de Orca con pi como worker; pi resuelve el issue, abre el PR y lo cuida hasta que queda listo para merge. Úsala al recibir cualquier tarea en un repo gestionado con Orca, al lanzar un worker sobre un issue o al trabajar como ese worker; el merge se hace sólo con aprobación explícita del humano.
+description: Flujo por defecto para cualquier tarea en Orca. El orquestador (la sesión actual) toma o redacta un issue de GitHub, pide aprobación humana para crearlo, lanza sólo issues listos en un worktree de Orca con pi como worker y mergea según el nivel de riesgo; pi resuelve el issue, abre el PR y lo cuida hasta que queda listo para merge. Úsala al recibir cualquier tarea en un repo gestionado con Orca, al lanzar un worker sobre un issue o al trabajar como ese worker.
 ---
 
 # Tarea en worktree
 
-Toda tarea sigue el mismo camino: **issue aprobado → worktree de Orca → pi resuelve → PR
-listo para merge → el humano aprueba → el orquestador mergea y limpia**. El trabajo queda declarado en el issue, aislado en
+Toda tarea sigue el mismo camino: **issue listo → worktree de Orca → pi resuelve → PR
+listo para merge → merge según su nivel de riesgo → el orquestador limpia**. Cuándo se lanza,
+cuándo se mergea y quién decide cada duda lo fija [ritmo de trabajo](../ritmo-de-trabajo/SKILL.md). El trabajo queda declarado en el issue, aislado en
 su rama y revisable en su PR.
 
 ## Roles
 
 | Rol | Quién | Hace | No hace |
 | --- | --- | --- | --- |
-| Orquestador | La sesión actual | Encuentra o redacta el issue, pide las dos aprobaciones, lanza el worker, sigue el PR, mergea con aprobación y borra el worktree | Implementar la tarea, mergear sin aprobación |
+| Orquestador | La sesión actual | Encuentra o redacta el issue, pide su aprobación, lanza el worker sobre issues listos, decide las dudas técnicas, sigue el PR, mergea según el nivel y borra el worktree | Implementar la tarea, mergear un PR de nivel medio o alto sin el humano |
 | Worker | pi, en un worktree de Orca | Resuelve el issue, abre el PR, lo mantiene en verde y responde la revisión | Ampliar el alcance por su cuenta, mergear |
 
 El worker es siempre pi.
@@ -31,13 +32,17 @@ El worker es siempre pi.
   y preguntar al humano antes de proponer; la respuesta va al glosario.
 - **Sin issue aprobado no hay trabajo.** Mantenimiento (CI, dependencias, docs) puede ir sin
   issue, como en [tarea desde issue](../estandar-proyecto/references/tarea-desde-issue.md);
-  igual va en su worktree y su PR.
-- **Tres aprobaciones humanas explícitas:** antes de crear el issue, antes de lanzar el worker y
-  antes de mergear. Un "sí" a una no vale por otra.
-- **Merge sólo con aprobación.** El worker nunca mergea; el orquestador mergea y borra el
-  worktree únicamente después de que el humano lo apruebe para ese PR, aunque los checks pasen.
-- **Como mucho 3 o 4 workers a la vez.** Más agotan el límite de uso del modelo y la CPU
-  compartida; el resto espera en cola.
+  igual va en su worktree y su PR, y `lanzar-worker` sólo lo lanza con `--forzar`.
+- **Aprobación humana para crear el issue.** Lanzar no pide otra: lo habilita la Definition
+  of Ready (`Etapa = Listo` en el tablero), y forzar un issue no listo pide el OK explícito
+  del humano.
+- **Merge por nivel de riesgo** ([ritmo de trabajo](../ritmo-de-trabajo/SKILL.md)): el de
+  nivel bajo lo mergea el orquestador; el medio y el alto, el humano. El worker nunca mergea.
+- **Como mucho 3 workers a la vez** y ninguno nuevo con 5 o más PRs esperando revisión: más
+  agotan el límite de uso del modelo y la CPU compartida.
+- **Carril de dudas:** ninguna duda deja a un worker esperando al humano. La técnica la decide
+  el orquestador y la anota en el issue; la de producto va como comentario en el issue con la
+  etiqueta `duda-producto` y el worker sigue con el resto.
 - **PRs partidos por fase.** El plan del issue divide el trabajo en fases de unas 400 líneas
   y cada fase es un PR; un issue que no cabe así se parte antes de lanzar el worker.
 - **Flags de Orca comprobados, nunca adivinados:** `orca worktree create --help` y la guía de
@@ -52,8 +57,9 @@ El worker es siempre pi.
    arriba). Después redactar título, contexto, escenarios cubiertos, criterios de aceptación
    (salen de esos escenarios) y fuera de alcance, mostrarlo y **parar** hasta que el humano lo
    apruebe. Recién entonces `gh issue create --title "<título>" --body-file <archivo>`.
-2. **Segunda aprobación.** Mostrar el comando de lanzamiento completo (issue, rama, prompt de
-   traspaso) y **parar** hasta que el humano apruebe lanzarlo.
+2. **Ready.** El issue tiene que estar en `Listo` en el tablero "Trabajo" tras la
+   [checklist de Ready](../ritmo-de-trabajo/references/checklist-ready.md); si no, vuelve a la
+   sesión de definir.
 3. **Worktree y worker.** Escribir el [traspaso](references/traspaso.md) en un archivo
    temporal fuera del repo y lanzar con [`lanzar-worker`](scripts/lanzar-worker):
 
@@ -89,6 +95,16 @@ El worker es siempre pi.
    arrancó (muestra la pantalla), 5 si falló `orca` o `git` y 6 si falló la prueba de
    guardrails.
 
+   Después de la prueba de guardrails, y antes de crear o enviar nada, comprueba el
+   [ritmo](../ritmo-de-trabajo/SKILL.md) y rechaza con su código: 7 si el issue no está
+   abierto con `Etapa = Listo` en el proyecto (o falta `--issue`), 8 fuera del bloque de
+   desarrollo, 9 con 5 o más PRs no borrador abiertos en los repos de la cola, 10 con 3
+   workers corriendo. El proyecto es configuración (`WORKER_PROJECT_OWNER` y
+   `WORKER_PROJECT_NUMBER`), igual que los repos de la cola (`WORKER_QUEUE_REPOS`, por
+   defecto el del lanzamiento). Sólo con el OK explícito del humano,
+   `--forzar "<motivo>"` lanza igual y comenta el motivo y las negativas en el issue. Cuando
+   pi arranca, mueve el ítem a `En curso`.
+
    El traspaso va siempre como archivo, nunca como texto en `--prompt`: Orca escribe el
    comando en el shell (fish, zsh…) y caracteres como `(`, `$` o comillas lo rompen.
    `<tipo>` es el de Conventional Commits (`feat`, `fix`, `docs`, `ci`…).
@@ -111,9 +127,11 @@ El worker es siempre pi.
    Si un worker queda esperando input sin el reporte final, distinguir:
    - Se detuvo sin decisión pendiente: retomarlo por la terminal con "seguí con el traspaso"
      y anotarlo en el reporte.
-   - Pide una decisión real (alcance, consentimiento, error sin salida): llevársela al humano
-     tal cual y no contestarla por él. Un cartel de permiso del harness también es una
-     decisión del humano.
+   - Pregunta una duda técnica: decidirla, contestarle y anotarla en el issue con el motivo.
+   - Pregunta una duda de producto: que la deje en el issue con `duda-producto` y siga con el
+     resto; la sesión de definir la responde.
+   - Pide un consentimiento o muestra un cartel de permiso del harness: es una decisión del
+     humano; llevársela tal cual y no contestarla por él.
 
    Toda espera en segundo plano (PR abierto, checks, merge) lleva **tiempo máximo** y avisa
    también cuando el PR queda `BEHIND` o `DIRTY` frente a la rama base: si sólo espera
@@ -132,8 +150,10 @@ El worker es siempre pi.
    En una épica, a mitad de camino (cuando lo ya mergeado permite recorrer un escenario de
    punta a punta), preparar una **demo** para que el humano use el producto antes de lanzar el
    resto; lo que encuentre se convierte en escenarios o issues.
-7. **Tercera aprobación y cierre.** Con el PR listo para merge, pedir aprobación para mergearlo
-   y **parar**. Con el "sí":
+7. **Merge y cierre.** Con el PR listo para merge, clasificarlo por
+   [nivel de riesgo](../ritmo-de-trabajo/SKILL.md#merge-por-riesgo): el de nivel bajo se
+   mergea y se lista en el reporte diario; el medio espera al humano en una ventana de
+   merge; el alto lleva verificación independiente y la decisión del humano. Para mergear:
    - `gh pr merge <pr>` con el método que use el repo (mirar los merges anteriores); sin
      `--admin` ni saltarse protecciones.
    - Confirmar `MERGED` (`gh pr view <pr> --json state`) y que el issue se cerró; si el PR
@@ -200,9 +220,12 @@ El worker es siempre pi.
      orquestador (qué, por qué, costo); el orquestador y el humano la evalúan y, si va, es otro
      issue. Seguir con el resto mientras tanto.
    - **Un fallo que el issue no cubre, o un issue mal definido** (criterios contradictorios,
-     incompletos, imposibles o que exigen decidir algo no escrito): **parar** esa parte y
-     preguntar al orquestador, que lo lleva a quien creó el issue para que lo corrija. No
-     interpretar ni completar el issue por cuenta propia.
+     incompletos, imposibles o que exigen decidir algo no escrito): usar el
+     [carril de dudas](../ritmo-de-trabajo/SKILL.md#carril-de-dudas) sin esperar: una duda técnica se la pregunta al orquestador,
+     que la decide; una de producto la deja como comentario en el issue y le pone la
+     etiqueta `duda-producto` (`gh issue edit <n> --add-label duda-producto`), sigue con lo
+     que no depende de ella y la lista como pregunta en el PR. No interpretar ni completar
+     el issue por cuenta propia.
    - Un comentario de revisión que pide algo fuera del issue: igual que una mejora extra.
    En el reporte final, listar cualquier cambio que no salga de un criterio; si existe, el
    orquestador lo trata como hallazgo antes de pedir el merge.

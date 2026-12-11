@@ -1,0 +1,51 @@
+{
+  "items": [
+    {
+      "assignees": [
+        "acme"
+      ],
+      "content": {
+        "body": "Scope...",
+        "number": 42,
+        "repository": "acme/app",
+        "title": "feat: demo",
+        "type": "Issue",
+        "url": "https://github.com/acme/app/issues/42"
+      },
+      "etapa": "Listo",
+      "id": "PVTI_acmeItem42",
+      "labels": [],
+      "repository": "https://github.com/acme/app",
+      "title": "feat: demo"
+    },
+    {
+      "assignees": [
+        "acme"
+      ],
+      "content": {
+        "body": "Scope...",
+        "number": 43,
+        "repository": "acme/app",
+        "title": "feat: not ready yet",
+        "type": "Issue",
+        "url": "https://github.com/acme/app/issues/43"
+      },
+      "etapa": "Borrador",
+      "id": "PVTI_acmeItem43",
+      "labels": [],
+      "repository": "https://github.com/acme/app",
+      "title": "feat: not ready yet"
+    },
+    {
+      "content": {
+        "body": "Idea",
+        "title": "Draft idea",
+        "type": "DraftIssue"
+      },
+      "etapa": "Borrador",
+      "id": "PVTI_acmeDraft1",
+      "title": "Draft idea"
+    }
+  ],
+  "totalCount": 3
+}

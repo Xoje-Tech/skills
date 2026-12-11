@@ -8,7 +8,8 @@
 # Usage:
 #   lanzar-worker --repo <path> --name <name> --branch <branch> --handoff <file>
 #                 [--base <ref>] [--issue <n>] [--timeout <s>] [--quiet <s>]
-#                 [--guardrails-pin <file>]
+#                 [--guardrails-pin <file>] [--project-owner <o>] [--project-number <n>]
+#                 [--queue-repos <owner/repo,...>] [--forzar <motivo>]
 #   lanzar-worker --check-guardrails [--guardrails-pin <file>]
 #
 # --base: ref the new worktree starts from, after `git fetch origin` (default
@@ -17,20 +18,31 @@
 #   worker ends) it reads the pin file, one line `<sha256>  <config path>`, kept by the
 #   owner outside every repo. The config must exist, not be writable by group/others and
 #   match the sha256; the pin file must not be writable by group/others either.
+# Rhythm checks (skill ritmo-de-trabajo), after the guardrails proof and before anything
+#   is fetched, created or sent: the issue is open and its item in the project has
+#   Etapa = Listo; the clock (Europe/Madrid) is inside the development block 09:45-15:30;
+#   fewer than 5 open non-draft PRs in the queue repos (default: the launch repo); fewer
+#   than 3 terminals running pi. --forzar <motivo> (only with the owner's OK) launches
+#   anyway and comments the reason and the overridden refusals on the issue. When pi
+#   starts, the item moves to Etapa = En curso.
 #
-# Exit codes: 0 pi started (or guardrails ok); 2 bad arguments; 3 pi already runs there
-# (nothing sent); 4 timeout (shell never idle, or pi did not start); 5 orca or git
-# failed; 6 guardrails proof failed (nothing created or sent).
+# Exit codes: 0 pi started (or guardrails ok); 2 bad arguments or configuration; 3 pi
+# already runs there (nothing sent); 4 timeout (shell never idle, or pi did not start);
+# 5 orca, git or gh failed; 6 guardrails proof failed; 7 issue not ready; 8 outside the
+# development block; 9 review queue full; 10 already 3 workers. 6-10 create or send nothing.
 #
-# Env: WORKER_POLL (seconds between polls, default 1), WORKER_GUARDRAILS_PIN (pin file,
-# same as --guardrails-pin).
+# Env: WORKER_POLL (seconds between polls, default 1), WORKER_GUARDRAILS_PIN,
+# WORKER_PROJECT_OWNER, WORKER_PROJECT_NUMBER, WORKER_QUEUE_REPOS (same as the options),
+# RITMO_AHORA (HH:MM, fixes the clock).
 set -euo pipefail
 
-usage() { sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,42p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 die() { local code=$1; shift; echo "lanzar-worker: $*" >&2; exit "$code"; }
 
 repo="" name="" branch="" handoff="" issue="" base="" timeout=600 quiet=5
-pin=${WORKER_GUARDRAILS_PIN:-} check_only=0
+pin=${WORKER_GUARDRAILS_PIN:-} check_only=0 forzar="" forzado=0
+project_owner=${WORKER_PROJECT_OWNER:-} project_number=${WORKER_PROJECT_NUMBER:-}
+queue_repos=${WORKER_QUEUE_REPOS:-}
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) repo=$2; shift 2 ;;
@@ -41,6 +53,10 @@ while [ $# -gt 0 ]; do
     --base) base=$2; shift 2 ;;
     --guardrails-pin) pin=$2; shift 2 ;;
     --check-guardrails) check_only=1; shift ;;
+    --project-owner) project_owner=$2; shift 2 ;;
+    --project-number) project_number=$2; shift 2 ;;
+    --queue-repos) queue_repos=$2; shift 2 ;;
+    --forzar) forzar=$2; forzado=1; shift 2 ;;
     --timeout) timeout=$2; shift 2 ;;
     --quiet) quiet=$2; shift 2 ;;
     -h|--help) usage ;;
@@ -86,8 +102,96 @@ case "$handoff" in /*) ;; *) handoff="$PWD/$handoff" ;; esac
 case "$handoff" in *[[:space:]\$\'\"\(\)\;\&\|\<\>\`]*)
   die 2 "la ruta del traspaso tiene caracteres que el shell interpreta: $handoff" ;;
 esac
+if [ "$forzado" -eq 1 ] && [ -z "${forzar//[[:space:]]/}" ]; then
+  die 2 "--forzar necesita un motivo (el OK del humano)"
+fi
+[ -n "$project_owner" ] && [ -n "$project_number" ] ||
+  die 2 "falta el proyecto: WORKER_PROJECT_OWNER y WORKER_PROJECT_NUMBER (o --project-owner y --project-number)"
 poll=${WORKER_POLL:-1}
 check_guardrails
+
+# Prints "item\t<id>" for the issue's project item and "rechazo\t<code>\t<reason>" per
+# refusal; exits 1 if gh or orca fail.
+rhythm_checks() {
+  python3 - "$slug" "$issue" "$project_owner" "$project_number" "${queue_repos:-$slug}" <<'PY'
+import datetime, json, os, subprocess, sys
+from zoneinfo import ZoneInfo
+slug, issue, owner, number, queue = sys.argv[1:]
+def run(*cmd):
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        print(f"lanzar-worker: falló: {' '.join(cmd)}\n{r.stderr.strip()}", file=sys.stderr)
+        sys.exit(1)
+    return json.loads(r.stdout)
+def refuse(code, reason):
+    print(f"rechazo\t{code}\t{reason}")
+if not issue:
+    refuse(7, "sin --issue no hay Definition of Ready que comprobar")
+else:
+    info = run("gh", "issue", "view", issue, "-R", slug, "--json", "number,url,state")
+    items = run("gh", "project", "item-list", number, "--owner", owner, "--format", "json",
+                "--limit", "1000")["items"]
+    item = next((i for i in items if (i.get("content") or {}).get("url") == info["url"]), None)
+    if info["state"] != "OPEN":
+        refuse(7, f"el issue #{issue} está cerrado")
+    elif item is None:
+        refuse(7, f"el issue #{issue} no está en el proyecto {owner}/{number}")
+    elif item.get("etapa") != "Listo":
+        refuse(7, f"el issue #{issue} no está listo: Etapa = {item.get('etapa') or '(vacía)'} en el proyecto {owner}/{number}")
+    if item:
+        print(f"item\t{item['id']}")
+# Development block; skills/ritmo-de-trabajo/scripts/ritmo holds the same times.
+ahora = os.environ.get("RITMO_AHORA") or datetime.datetime.now(ZoneInfo("Europe/Madrid")).strftime("%H:%M")
+if not "09:45" <= ahora < "15:30":
+    refuse(8, f"fuera del bloque de desarrollo (09:45–15:30 Europe/Madrid; ahora {ahora})")
+repos = [r.strip() for r in queue.split(",") if r.strip()]
+open_prs = sum(1 for r in repos for pr in run("gh", "pr", "list", "-R", r, "--state", "open",
+               "--json", "number,isDraft,title,url,author", "--limit", "200") if not pr["isDraft"])
+if open_prs >= 5:
+    refuse(9, f"{open_prs} PRs esperan revisión en {', '.join(repos)} (máximo 4)")
+terms = run("orca", "terminal", "list", "--json")["result"]["terminals"]
+workers = sum(1 for t in terms if "π" in (t.get("title") or ""))
+if workers >= 3:
+    refuse(10, f"ya corren {workers} workers (máximo 3)")
+PY
+}
+
+# Moves the project item to Etapa = En curso.
+move_en_curso() {
+  python3 - "$1" "$project_owner" "$project_number" <<'PY'
+import json, subprocess, sys
+item, owner, number = sys.argv[1:]
+def gh(*args):
+    return subprocess.run(["gh", *args], capture_output=True, text=True, check=True).stdout
+project = json.loads(gh("project", "view", number, "--owner", owner, "--format", "json"))["id"]
+fields = json.loads(gh("project", "field-list", number, "--owner", owner, "--format", "json"))["fields"]
+etapa = next(f for f in fields if f["name"] == "Etapa")
+option = next(o["id"] for o in etapa["options"] if o["name"] == "En curso")
+gh("project", "item-edit", "--id", item, "--project-id", project, "--field-id", etapa["id"],
+   "--single-select-option-id", option)
+PY
+}
+
+origin=$(git -C "$repo" remote get-url origin) || die 5 "falló git remote get-url origin en $repo"
+slug=$(gh repo view "$origin" --json nameWithOwner | python3 -c 'import json,sys; print(json.load(sys.stdin)["nameWithOwner"])') ||
+  die 5 "falló gh repo view $origin"
+checks=$(rhythm_checks) || die 5 "falló la comprobación de ritmo; no se lanzó nada"
+item=$(printf '%s\n' "$checks" | awk -F'\t' '$1 == "item" {print $2}')
+refusals=$(printf '%s\n' "$checks" | awk -F'\t' '$1 == "rechazo" {print "- " $3}')
+if [ -n "$refusals" ]; then
+  if [ "$forzado" -eq 0 ]; then
+    code=$(printf '%s\n' "$checks" | awk -F'\t' '$1 == "rechazo" {print $2; exit}')
+    die "$code" "no se lanza; no se creó ni envió nada:
+$refusals
+Sólo con el OK del humano: --forzar \"<motivo>\" (queda comentado en el issue)."
+  fi
+  if [ -n "$issue" ]; then
+    printf 'Lanzamiento forzado con el OK del humano: %s\n\nNegativas omitidas:\n%s\n' \
+      "$forzar" "$refusals" | gh issue comment "$issue" -R "$slug" --body-file - >/dev/null ||
+      die 5 "falló gh issue comment $issue; no se lanzó nada"
+  fi
+  echo "lanzamiento forzado ($forzar):"; echo "$refusals"
+fi
 
 orca_json() { command orca "$@" --json || die 5 "falló: orca $*"; }
 
@@ -177,6 +281,10 @@ while :; do
   IFS=$'\t' read -r _ state < <(terminal_state "$path")
   if [ "$state" = pi ]; then
     echo "pi arrancó en $handle ($path)"
+    if [ -n "$item" ]; then
+      if move_en_curso "$item"; then echo "ítem $item movido a Etapa = En curso"
+      else echo "lanzar-worker: aviso: no se pudo mover $item a En curso; movelo a mano" >&2; fi
+    fi
     exit 0
   fi
   if [ "$(date +%s)" -ge "$deadline" ]; then
