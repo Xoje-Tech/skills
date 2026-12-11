@@ -38,7 +38,7 @@ tablero y sus comandos: [tablero Trabajo](references/tablero-trabajo.md).
 `lanzar-worker` rechaza (sin crear ni enviar nada) un issue que no esté listo, un lanzamiento
 fuera del bloque de desarrollo, una cola de 5 o más PRs y un cuarto worker. Sólo se fuerza con
 el OK explícito del humano, con `--forzar "<motivo>"`, que deja el motivo como comentario en
-el issue.
+el issue (sin issue, mantenimiento, el motivo va al reporte diario).
 
 ## Carril de dudas
 
@@ -79,7 +79,8 @@ humano en `machine/agent-logs/daily/<YYYY-MM-DD>.md`. La ruta del vault es confi
 Terminado significa, cada punto hecho o bloqueado con motivo:
 
 - El bloque actual se dijo al empezar y lo hecho le correspondía.
-- Cada issue lanzado estaba en `Listo` o tiene su `--forzar` con motivo en el issue.
+- Cada issue lanzado estaba en `Listo` o tiene su `--forzar` con motivo en el issue
+  (o en el reporte diario, si no hay issue).
 - Cada duda está decidida y anotada (técnica) o etiquetada `duda-producto` (producto).
 - Cada merge del orquestador es de nivel bajo y figura en el reporte diario.
 - El reporte diario está en el chat y en el vault.

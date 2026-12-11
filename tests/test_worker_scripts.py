@@ -508,7 +508,6 @@ class LaunchRefusalsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 5, result.stderr)
         self.assertFalse([c for c in fake.calls() if c[:2] == ["worktree", "create"]])
 
-
     def test_check_guardrails_ignores_project_config(self) -> None:
         fake = self.fake()
         for k in ("WORKER_PROJECT_OWNER", "WORKER_PROJECT_NUMBER", "WORKER_QUEUE_REPOS"):
@@ -533,6 +532,7 @@ class LaunchRefusalsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 7, result.stderr)
         for reason in ["Etapa = Borrador", "fuera del bloque", "ya corren 3 workers"]:
             self.assertIn(reason, result.stderr)
+
 
 class GuardrailsTest(unittest.TestCase):
     def assert_blocked(self, fake: FakeEnv, message: str) -> None:
