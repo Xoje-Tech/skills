@@ -4,6 +4,10 @@ They run each script against a fake `orca`, `gh` and `git` (and fake `ps`, `lsof
 `sysctl`, `kill`) placed first in PATH. The fake `gh` answers with the real shapes of
 `gh project item-list/field-list/view --format json`, `gh issue view --json` and
 `gh pr list --json` (tests/fixtures/gh-*.json, captured read-only and anonymized). Each fake reads a JSON state file and logs its calls.
+tests/fixtures/orca-terminal-list-sessions.json is a real `orca terminal list --json`
+(anonymized) with four pi sessions: the orchestrator in a main clone, one worker launched
+by lanzar-worker, a human session and an orphaned main clone. lanzar-worker's registry of
+launched worktrees lives in WORKER_STATE_DIR, inside each test's temporary directory.
 
 Run: python3 -m unittest discover -s tests
 """
@@ -39,6 +43,8 @@ FAKE_ORCA = textwrap.dedent(
         print(json.dumps({"ok": True, "result": result}))
     cmd = args[:2]
     # lanzar-worker counts workers with a plain `terminal list`; default: none running.
+    if cmd == ["terminal", "list"] and "--worktree" not in args and "raw_all_terminals" in state:
+        print(json.dumps(state["raw_all_terminals"])); sys.exit()
     if cmd == ["terminal", "list"] and "--worktree" not in args and "all_terminals" in state:
         out({"terminals": state.get("all_terminals", [])}); sys.exit()
     if cmd == ["terminal", "list"] and "raw_list" in state:
@@ -100,7 +106,7 @@ FAKE_GIT = textwrap.dedent(
 )
 
 # Fake gh: real-shape fixtures, overridable from state.json (items, issue, prs[repo],
-# gh_fail); logs every call, with stdin for `issue comment`.
+# gh_fail, item_edit_fail); logs every call, with stdin for `issue comment`.
 FAKE_GH = textwrap.dedent(
     """\
     #!/usr/bin/env python3
@@ -132,6 +138,8 @@ FAKE_GH = textwrap.dedent(
     elif cmd == ["pr", "list"]:
         repo = args[args.index("-R") + 1]
         print(json.dumps(state.get("prs", {}).get(repo, fixture("gh-pr-list.json"))))
+    elif cmd == ["project", "item-edit"] and state.get("item_edit_fail"):
+        print("gh: HTTP 502", file=sys.stderr); sys.exit(1)
     elif cmd in (["project", "item-edit"], ["issue", "comment"]):
         pass
     else:
@@ -168,6 +176,17 @@ FAKE_SYS = {
         import json, os, pathlib, sys
         with open(pathlib.Path(os.environ["FAKE_DIR"]) / "calls.log", "a") as log:
             log.write(json.dumps(["kill"] + sys.argv[1:]) + "\\n")
+        """,
+    # Fake ritmo-de-trabajo/scripts/ritmo: the block is FAKE_BLOQUE whatever the clock;
+    # logs its arguments and the RITMO_AHORA it received.
+    "fake-ritmo": """\
+        #!/usr/bin/env python3
+        import json, os, pathlib, sys
+        with open(pathlib.Path(os.environ["FAKE_DIR"]) / "calls.log", "a") as log:
+            log.write(json.dumps(["ritmo"] + sys.argv[1:]
+                                 + ["RITMO_AHORA=" + os.environ.get("RITMO_AHORA", "")]) + "\\n")
+        bloque = os.environ["FAKE_BLOQUE"]
+        print(bloque if sys.argv[1:] == ["--bloque"] else f"Ahora (falso): {bloque}\\nSiguiente: otro")
         """,
 }
 
@@ -220,7 +239,20 @@ class FakeEnv:
             "WORKER_PROJECT_NUMBER": "4",
             "WORKER_QUEUE_REPOS": "acme/app,acme/other",
             "RITMO_AHORA": "10:00",
+            "WORKER_STATE_DIR": str(self.dir / "lanzar-worker-state"),
         }
+        self.env.pop("WORKER_RITMO", None)
+        self.ritmo = bindir / "fake-ritmo"
+
+    def register(self, *paths: str) -> None:
+        """Write lanzar-worker's registry of launched worktrees."""
+        registry = pathlib.Path(self.env["WORKER_STATE_DIR"]) / "workers"
+        registry.parent.mkdir(parents=True, exist_ok=True)
+        registry.write_text("".join(p + "\n" for p in paths))
+
+    def registered(self) -> list[str]:
+        registry = pathlib.Path(self.env["WORKER_STATE_DIR"]) / "workers"
+        return registry.read_text().splitlines() if registry.exists() else []
 
     def run(self, script: pathlib.Path, *args: str) -> subprocess.CompletedProcess:
         state = json.loads((self.dir / "state.json").read_text())
@@ -423,14 +455,17 @@ class LaunchRefusalsTest(unittest.TestCase):
         issue["state"] = "CLOSED"
         self.assert_refused(self.fake(issue=issue), 7, "está cerrado")
 
-    def test_refuses_without_issue(self) -> None:
-        fake = self.fake()
-        args = lanzar_args(fake)
-        del args[args.index("--issue"):args.index("--issue") + 2]
-        result = fake.run(LANZAR, *args)
-        self.assertEqual(result.returncode, 7, result.stderr)
-        self.assertIn("sin --issue", result.stderr)
-        self.assertFalse([c for c in fake.calls() if c[:2] == ["worktree", "create"]])
+    def test_issue_is_required_even_when_forced(self) -> None:
+        for extra in [[], ["--forzar", "mantenimiento de CI con el OK del humano"]]:
+            with self.subTest(extra=extra):
+                fake = self.fake()
+                args = lanzar_args(fake)
+                del args[args.index("--issue"):args.index("--issue") + 2]
+                result = fake.run(LANZAR, *args, *extra)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("falta --issue", result.stderr)
+                self.assertEqual(fake.calls(), [])
+                self.assertEqual(fake.registered(), [])
 
     def test_refuses_outside_development_block(self) -> None:
         for ahora in ["09:44", "15:30", "17:00", "23:10"]:
@@ -467,12 +502,109 @@ class LaunchRefusalsTest(unittest.TestCase):
         repos = [c[c.index("-R") + 1] for c in fake.calls() if c[:3] == ["gh", "pr", "list"]]
         self.assertEqual(repos, ["acme/app"])
 
+    def test_bot_prs_do_not_count_in_the_queue(self) -> None:
+        prs = json.loads((FIXTURES / "gh-pr-list.json").read_text())
+        bot = {**prs[1], "isDraft": False}
+        fake = self.fake(prs={"acme/app": [self.pr(1), self.pr(2), {**bot, "number": 3}],
+                              "acme/other": [self.pr(4), {**bot, "number": 5}]})
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_refuses_fourth_worker(self) -> None:
         pis = [terminal(f"term_{i}", f"π - w{i}", path=f"/work/wt/w{i}") for i in range(3)]
         fake = self.fake(all_terminals=pis + [terminal("term_9", "~/o/w/x")])
+        fake.register(*(t["worktreePath"] for t in pis))
         self.assert_refused(fake, 10, "ya corren 3 workers")
         fake = self.fake(all_terminals=pis[:2])
+        fake.register(*(t["worktreePath"] for t in pis))
         self.assertEqual(fake.run(LANZAR, *lanzar_args(fake)).returncode, 0)
+
+    def sessions(self) -> dict:
+        return json.loads((FIXTURES / "orca-terminal-list-sessions.json").read_text())
+
+    def test_counts_only_workers_it_launched_in_real_sessions(self) -> None:
+        listing = self.sessions()
+        terms = listing["result"]["terminals"]
+        self.assertEqual(sum("π" in t["title"] for t in terms), 4)
+        worker = terms[1]["worktreePath"]
+        orphaned = next(t["worktreePath"] for t in terms if t["orphaned"])
+        fake = self.fake(raw_all_terminals=listing)
+        fake.register(worker, orphaned)
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("workers lanzados corriendo: 1 (máximo 3)", result.stdout)
+        # Nothing registered: the orchestrator, the human and the orphan are not workers.
+        fake = self.fake(raw_all_terminals=listing)
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("workers lanzados corriendo: 0 (máximo 3)", result.stdout)
+
+    def test_refuses_with_three_launched_workers_in_real_sessions(self) -> None:
+        listing = self.sessions()
+        worker = listing["result"]["terminals"][1]
+        for i in (2, 3):
+            listing["result"]["terminals"].append(
+                {**worker, "handle": f"term_w{i}", "worktreePath": f"/work/wt/w{i}"})
+        fake = self.fake(raw_all_terminals=listing)
+        fake.register(worker["worktreePath"], "/work/wt/w2", "/work/wt/w3")
+        self.assert_refused(fake, 10, "ya corren 3 workers")
+
+    def test_launch_registers_the_worktree_once(self) -> None:
+        fake = self.fake()
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(fake.registered(), [WT])
+        fake = self.fake()
+        fake.register("/work/wt/otro", WT)
+        self.assertEqual(fake.run(LANZAR, *lanzar_args(fake)).returncode, 0)
+        self.assertEqual(fake.registered(), ["/work/wt/otro", WT])
+
+    def test_refusal_registers_nothing(self) -> None:
+        fake = self.fake(items=self.items_with_etapa("Borrador"))
+        self.assert_refused(fake, 7, "Etapa = Borrador")
+        self.assertEqual(fake.registered(), [])
+
+    def test_failing_to_move_the_card_only_warns(self) -> None:
+        fake = self.fake(item_edit_fail=True)
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("pi arrancó", result.stdout)
+        self.assertIn("aviso: no se pudo mover PVTI_acmeItem42 a En curso", result.stderr)
+        self.assertIn("a mano", result.stderr)
+        self.assertEqual(fake.sends(), [f"pi @{fake.handoff}"])
+
+    def test_block_comes_from_the_ritmo_script(self) -> None:
+        fake = self.fake()
+        fake.env.update(WORKER_RITMO=str(fake.ritmo), FAKE_BLOQUE="desarrollo", RITMO_AHORA="20:00")
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        ritmo_calls = [c for c in fake.calls() if c[:1] == ["ritmo"]]
+        self.assertIn(["ritmo", "--bloque", "RITMO_AHORA=20:00"], ritmo_calls)
+
+        fake = self.fake()
+        fake.env.update(FAKE_BLOQUE="definir", RITMO_AHORA="10:00")
+        fake.env["WORKER_RITMO"] = "/nonexistent/ritmo"
+        self.assert_refused(fake, 8, "Ahora (falso): definir", "--ritmo", str(fake.ritmo))
+
+    def test_missing_ritmo_stops_before_anything(self) -> None:
+        for how in ["env", "option", "not executable"]:
+            with self.subTest(how=how):
+                fake = self.fake()
+                args = lanzar_args(fake)
+                if how == "env":
+                    fake.env["WORKER_RITMO"] = str(fake.dir / "no-ritmo")
+                elif how == "option":
+                    args += ["--ritmo", str(fake.dir / "no-ritmo")]
+                else:
+                    fake.handoff.chmod(0o644)
+                    fake.env["WORKER_RITMO"] = str(fake.handoff)
+                result = fake.run(LANZAR, *args)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("WORKER_RITMO", result.stderr)
+                self.assertEqual(fake.calls(), [])
+        fake = self.fake()
+        fake.env["WORKER_RITMO"] = str(fake.dir / "no-ritmo")
+        self.assertEqual(fake.run(LANZAR, "--check-guardrails").returncode, 0)
 
     def test_forzar_launches_and_comments_reason_on_issue(self) -> None:
         fake = self.fake(items=self.items_with_etapa("Borrador"))
@@ -527,6 +659,7 @@ class LaunchRefusalsTest(unittest.TestCase):
     def test_first_refusal_code_wins_and_all_are_listed(self) -> None:
         pis = [terminal(f"t{i}", "π", path=f"/work/wt/w{i}") for i in range(3)]
         fake = self.fake(items=self.items_with_etapa("Borrador"), all_terminals=pis)
+        fake.register(*(t["worktreePath"] for t in pis))
         fake.env["RITMO_AHORA"] = "20:00"
         result = fake.run(LANZAR, *lanzar_args(fake))
         self.assertEqual(result.returncode, 7, result.stderr)
@@ -717,6 +850,21 @@ class HandoffRulesTest(unittest.TestCase):
             self.assertNotIn(gone, text)
         self.assertIn("Como mucho 3 workers", text)
         self.assertIn("--forzar", text)
+
+    def test_docs_require_an_issue_and_one_source_of_block_times(self) -> None:
+        skills = SCRIPTS.parent.parent
+        docs = [SCRIPTS.parent / "SKILL.md", skills / "ritmo-de-trabajo" / "SKILL.md",
+                skills / "ritmo-de-trabajo" / "references" / "reporte-diario.md"]
+        for doc in docs:
+            with self.subTest(doc=str(doc.relative_to(skills))):
+                text = doc.read_text()
+                for gone in ["puede ir sin\n  issue", "puede ir sin issue", "sin issue)",
+                             "Sin `--issue` no hay dónde", "sin issue, mantenimiento"]:
+                    self.assertNotIn(gone, text)
+        skill = (SCRIPTS.parent / "SKILL.md").read_text()
+        self.assertIn("WORKER_RITMO", skill)
+        self.assertIn("WORKER_STATE_DIR", skill)
+        self.assertNotIn("09:45", LANZAR.read_text())
 
 
 if __name__ == "__main__":

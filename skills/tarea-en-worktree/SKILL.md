@@ -30,9 +30,10 @@ El worker es siempre pi.
   `@acordado`. El issue cita los escenarios que cubre.
 - **Ante un término ambiguo, preguntar.** Si una palabra del pedido admite dos lecturas, parar
   y preguntar al humano antes de proponer; la respuesta va al glosario.
-- **Sin issue aprobado no hay trabajo.** Mantenimiento (CI, dependencias, docs) puede ir sin
-  issue, como en [tarea desde issue](../estandar-proyecto/references/tarea-desde-issue.md);
-  igual va en su worktree y su PR, y `lanzar-worker` sólo lo lanza con `--forzar`.
+- **Sin issue aprobado no hay trabajo**, tampoco de mantenimiento (CI, dependencias, docs):
+  todo lanzamiento lleva su issue y `lanzar-worker` exige `--issue` sin excepción. Esta regla
+  gana sobre la excepción de mantenimiento de
+  [tarea desde issue](../estandar-proyecto/references/tarea-desde-issue.md).
 - **Aprobación humana para crear el issue.** Lanzar no pide otra: lo habilita la Definition
   of Ready (`Etapa = Listo` en el tablero), y forzar un issue no listo pide el OK explícito
   del humano.
@@ -93,18 +94,34 @@ El worker es siempre pi.
    texto suelto en un shell que todavía corre el setup se ejecuta como comando. Sale con 0
    si pi arrancó, 3 si pi ya corría (no envía nada), 4 si el shell no quedó listo o pi no
    arrancó (muestra la pantalla), 5 si falló `orca` o `git` y 6 si falló la prueba de
-   guardrails.
+   guardrails. Sale con 2, sin llamar a nada, si falta `--issue` o no encuentra el script
+   `ritmo`.
 
    Después de la prueba de guardrails, y antes de crear o enviar nada, comprueba el
    [ritmo](../ritmo-de-trabajo/SKILL.md) y rechaza con su código: 7 si el issue no está
-   abierto con `Etapa = Listo` en el proyecto (o falta `--issue`), 8 fuera del bloque de
-   desarrollo, 9 con 5 o más PRs no borrador abiertos en los repos de la cola, 10 con 3
-   workers corriendo. El proyecto es configuración (`WORKER_PROJECT_OWNER` y
-   `WORKER_PROJECT_NUMBER`), igual que los repos de la cola (`WORKER_QUEUE_REPOS`, por
-   defecto el del lanzamiento). Sólo con el OK explícito del humano,
-   `--forzar "<motivo>"` lanza igual y comenta el motivo y las negativas en el issue. Cuando
-   pi arranca, mueve el ítem a `En curso`. Sin `--issue` no hay dónde comentar: el motivo de un `--forzar` de mantenimiento va
-   en el reporte diario.
+   abierto con `Etapa = Listo` en el proyecto, 8 fuera del bloque de desarrollo, 9 con 5 o
+   más PRs no borrador abiertos en los repos de la cola (los de autores bot, como
+   release-please, no cuentan), 10 con 3 workers corriendo. El proyecto es configuración
+   (`WORKER_PROJECT_OWNER` y `WORKER_PROJECT_NUMBER`), igual que los repos de la cola
+   (`WORKER_QUEUE_REPOS`, por defecto el del lanzamiento). Sólo con el OK explícito del
+   humano, `--forzar "<motivo>"` salta las negativas y comenta el motivo y las negativas en
+   el issue; nunca salta la falta de `--issue`. Cuando pi arranca, mueve el ítem a
+   `En curso`; si eso falla sólo avisa (sale con 0) y el orquestador lo mueve a mano.
+
+   - **Horarios: una sola fuente.** Los bloques viven sólo en el script `ritmo` de
+     [ritmo de trabajo](../ritmo-de-trabajo/SKILL.md); `lanzar-worker` le pregunta
+     `ritmo --bloque` (con el mismo `RITMO_AHORA`) y, fuera de desarrollo, cita su salida en
+     la negativa. Cada skill se instala por su propio pin, pero ambas en el mismo directorio
+     de skills, así que lo busca al lado: `../../ritmo-de-trabajo/scripts/ritmo` desde su
+     propia carpeta `scripts/`. Si `ritmo-de-trabajo` está en otro sitio, `WORKER_RITMO`
+     (o `--ritmo`) da la ruta. Instalar `tarea-en-worktree` sin `ritmo-de-trabajo` deja
+     `lanzar-worker` en 2; `--check-guardrails` no lo necesita.
+   - **Workers: sólo los que lanzó.** Al arrancar pi, anota la ruta del worktree en un
+     registro fuera de todo repo: `$WORKER_STATE_DIR/workers` (por defecto
+     `${XDG_STATE_HOME:-~/.local/state}/lanzar-worker/workers`), una por línea. Cuenta como
+     worker cada terminal con `π` en el título, no huérfana, cuyo worktree está en ese
+     registro; la sesión del orquestador en el clon principal y las sesiones del humano no
+     cuentan. Al empezar imprime `workers lanzados corriendo: <n> (máximo 3)`.
 
    El traspaso va siempre como archivo, nunca como texto en `--prompt`: Orca escribe el
    comando en el shell (fish, zsh…) y caracteres como `(`, `$` o comillas lo rompen.
