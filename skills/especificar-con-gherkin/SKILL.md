@@ -43,9 +43,15 @@ Ver [herramientas por stack](references/herramientas.md) para la suite ejecutabl
 5. **De escenarios a issues.** Cada issue cita los escenarios que cubre (archivo y nombre); sus
    criterios de aceptación salen de esos escenarios. Un escenario sin issue que lo cubra es un
    hueco del desglose.
+   Si la issue crea o cambia escenarios, su cuerpo lleva la sección que imprime
+   `scripts/escenarios-md --changed` corrida en local (tabla, un `<details>` por regla y marcas
+   🆕 ✏️ 🗑️ contra la rama base). Terminado cuando la sección está en el cuerpo y salió de la
+   herramienta, no escrita a mano. Ver [escenarios en Markdown](references/escenarios-md.md).
 6. **Ejecutable.** Al implementar un escenario acordado, se copia a la suite de aceptación con
    sus pasos, y en el `.feature` de producto queda un comentario que enlaza al archivo
    ejecutable en vez de repetirlo. El PR que lo implementa hace pasar ese escenario.
+   Si el PR crea o cambia escenarios, su cuerpo lleva la misma sección, regenerada sobre el
+   último commit de la rama; terminado cuando coincide con la salida actual de la herramienta.
 
 ## Reglas
 

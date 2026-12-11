@@ -1,0 +1,2 @@
+Scenario: outside a feature
+  Given a step
