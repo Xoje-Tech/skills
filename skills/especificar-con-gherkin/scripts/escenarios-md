@@ -1,0 +1,233 @@
+#!/usr/bin/env -S uv run --quiet --locked --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["gherkin-official==43.1.0"]
+# ///
+"""Print the scenarios of .feature files as Markdown for an issue or PR body.
+
+Parses with the official Cucumber Gherkin parser (gherkin-official, pinned above and
+in escenarios-md.lock) and prints, per feature: a table Rule -> Scenario -> the first
+Then outcome, and one <details> per Rule with each scenario copied verbatim. Scenarios
+are marked against a base ref: 🆕 new, ✏️ changed, 🗑️ removed.
+
+Usage: escenarios-md [--base REF] [--head REF] [--changed] [PATH ...]
+Run it from inside the repository. Exit 0 on success, 1 on a parse error, 2 on usage.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+import textwrap
+
+from gherkin.errors import CompositeParserException, ParserException
+from gherkin.parser import Parser
+from gherkin.token_scanner import TokenScanner
+
+NEW, CHANGED, REMOVED = "🆕", "✏️", "🗑️"
+PROG = "escenarios-md"
+
+
+class UsageError(Exception):
+    pass
+
+
+def git(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    proc = subprocess.run(["git", *args], capture_output=True, text=True)
+    if check and proc.returncode != 0:
+        raise UsageError(proc.stderr.strip() or f"git {' '.join(args)} failed")
+    return proc
+
+
+def ref_exists(ref: str) -> bool:
+    return git("rev-parse", "--verify", "-q", f"{ref}^{{commit}}", check=False).returncode == 0
+
+
+def default_base() -> str:
+    if ref_exists("origin/develop"):
+        return "origin/develop"
+    head = git("symbolic-ref", "-q", "refs/remotes/origin/HEAD", check=False)
+    if head.returncode == 0 and head.stdout.strip():
+        return head.stdout.strip().removeprefix("refs/remotes/")
+    raise UsageError("no base ref: neither origin/develop nor origin/HEAD exists; pass --base")
+
+
+def list_ref(ref: str, specs: list[str]) -> set[str]:
+    out = git("ls-tree", "-r", "-z", "--name-only", ref, "--", *specs).stdout
+    return {p for p in out.split("\0") if p.endswith(".feature")}
+
+
+def list_worktree(specs: list[str]) -> set[str]:
+    out = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *specs).stdout
+    return {p for p in out.split("\0") if p.endswith(".feature") and os.path.isfile(p)}
+
+
+def read(path: str, ref: str | None) -> str:
+    if ref is None:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    return git("show", f"{ref}:{path}").stdout
+
+
+def parse(text: str, label: str) -> dict | None:
+    try:
+        return Parser().parse(TokenScanner(text))["feature"]
+    except (CompositeParserException, ParserException) as e:
+        raise ParseError(f"{label}: {e}") from e
+
+
+class ParseError(Exception):
+    pass
+
+
+def start_line(node: dict) -> int:
+    return min([node["location"]["line"]] + [t["location"]["line"] for t in node.get("tags", [])])
+
+
+def scenarios(feature: dict | None, text: str) -> list[dict]:
+    """Scenarios in file order, each with its rule name and verbatim block."""
+    if not feature:
+        return []
+    lines = text.splitlines()
+    starts: list[int] = []
+    found: list[tuple[str | None, dict]] = []
+    for child in feature["children"]:
+        node = next(iter(child.values()))
+        starts.append(start_line(node))
+        if "rule" in child:
+            for sub in node["children"]:
+                inner = next(iter(sub.values()))
+                starts.append(start_line(inner))
+                if "scenario" in sub:
+                    found.append((node["name"], inner))
+        elif "scenario" in child:
+            found.append((None, node))
+    result = []
+    seen: dict[str, int] = {}
+    for rule, sc in found:
+        first = start_line(sc)
+        end = min([s for s in starts if s > first], default=len(lines) + 1)
+        block = lines[first - 1 : end - 1]
+        while block and (not block[-1].strip() or block[-1].lstrip().startswith("#")):
+            block.pop()
+        outcome = next((s["text"] for s in sc["steps"] if s.get("keywordType") == "Outcome"), "—")
+        seen[sc["name"]] = seen.get(sc["name"], 0) + 1
+        result.append(
+            {
+                "key": (sc["name"], seen[sc["name"]]),
+                "name": sc["name"],
+                "rule": rule,
+                "outcome": outcome,
+                "block": textwrap.dedent("\n".join(block)),
+            }
+        )
+    return result
+
+
+def cell(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("|", "\\|")
+
+
+def render_feature(path: str, title: str, mark: str, items: list[tuple[dict, str]]) -> str:
+    out = [f"### {title}{' ' + mark if mark else ''}", "", f"`{path}`", ""]
+    out += ["| Rule | Scenario | What the app creates or shows |", "|---|---|---|"]
+    groups: dict[str | None, list[tuple[dict, str]]] = {}
+    for sc, m in items:
+        groups.setdefault(sc["rule"], []).append((sc, m))
+    for rule, group in groups.items():
+        for sc, m in group:
+            name = cell(sc["name"]) + (f" {m}" if m else "")
+            out.append(f"| {cell(rule) if rule else '—'} | {name} | {cell(sc['outcome'])} |")
+    for rule, group in groups.items():
+        summary = cell(rule).replace("\\|", "|") if rule else "Scenarios without a rule"
+        out += ["", "<details>", f"<summary><b>{summary}</b></summary>", ""]
+        for sc, m in group:
+            out += [f"{m + ' ' if m else ''}**{sc['name']}**", "", "```gherkin", sc["block"], "```", ""]
+        out.append("</details>")
+    return "\n".join(out) + "\n"
+
+
+def compare(base: list[dict], head: list[dict]) -> list[tuple[dict, str]]:
+    """Head scenarios with their mark, plus removed ones placed under their rule."""
+    old = {sc["key"]: sc for sc in base}
+    new_keys = {sc["key"] for sc in head}
+    items = [
+        (sc, NEW if sc["key"] not in old else CHANGED if old[sc["key"]]["block"] != sc["block"] else "")
+        for sc in head
+    ]
+    for sc in base:
+        if sc["key"] not in new_keys:
+            items.append((sc, REMOVED))
+    # Keep rules in head order (removed-only rules last); stable within each rule.
+    order: list[str | None] = []
+    for sc, _ in items:
+        if sc["rule"] not in order:
+            order.append(sc["rule"])
+    return sorted(items, key=lambda it: order.index(it[0]["rule"]))
+
+
+def run(args: argparse.Namespace) -> str:
+    top = git("rev-parse", "--show-toplevel").stdout.strip()
+    specs = [os.path.relpath(os.path.abspath(p), top) for p in args.paths]
+    os.chdir(top)
+    base = args.base or default_base()
+    if not ref_exists(base):
+        raise UsageError(f"base ref not found: {base}")
+    if args.head is not None and not ref_exists(args.head):
+        raise UsageError(f"head ref not found: {args.head}")
+    base_sha = git("rev-parse", "--short", f"{base}^{{commit}}").stdout.strip()
+    base_paths = list_ref(base, specs)
+    head_paths = list_ref(args.head, specs) if args.head else list_worktree(specs)
+
+    blocks = []
+    for path in sorted(base_paths | head_paths):
+        head_text = read(path, args.head) if path in head_paths else ""
+        base_text = read(path, base) if path in base_paths else ""
+        head_feature = parse(head_text, path) if path in head_paths else None
+        base_feature = parse(base_text, f"{path}@{base}") if path in base_paths else None
+        items = compare(scenarios(base_feature, base_text), scenarios(head_feature, head_text))
+        feature = head_feature or base_feature
+        if not feature:
+            continue
+        if path not in base_paths:
+            mark = NEW
+        elif path not in head_paths:
+            mark = REMOVED
+        else:
+            mark = CHANGED if any(m for _, m in items) else ""
+        if args.changed and not mark:
+            continue
+        blocks.append(render_feature(path, feature["name"], mark, items))
+
+    if not blocks:
+        return f"No scenario changes against `{base}`.\n"
+    head = (
+        "## 📖 Escenarios\n\n"
+        "Generated by `escenarios-md` from the `.feature` files; scenarios are copied as is. "
+        f"Marks against `{base}` (`{base_sha}`): {NEW} new, {CHANGED} changed, {REMOVED} removed.\n\n"
+    )
+    return head + "\n".join(blocks)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog=PROG, description=__doc__.splitlines()[0])
+    parser.add_argument("paths", nargs="*", metavar="PATH", help="feature files or directories (default: all)")
+    parser.add_argument("--base", help="ref to mark changes against (default: origin/develop, else origin/HEAD)")
+    parser.add_argument("--head", help="read the features from this ref instead of the worktree")
+    parser.add_argument("--changed", action="store_true", help="print only features with changes")
+    args = parser.parse_args()
+    try:
+        sys.stdout.write(run(args))
+    except UsageError as e:
+        sys.stderr.write(f"{PROG}: {e}\n")
+        return 2
+    except ParseError as e:
+        sys.stderr.write(f"{PROG}: {e}\n")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
