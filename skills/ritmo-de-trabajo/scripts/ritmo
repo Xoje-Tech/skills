@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Print the current block of the working day and the next one (Europe/Madrid).
+
+Usage: ritmo [--bloque]
+  --bloque  print only the key of the current block (daily, merge, desarrollo,
+            definir or fuera), for scripts.
+Env: RITMO_AHORA=HH:MM fixes the clock (tests, planning).
+Exit codes: 0 ok; 2 bad arguments or bad RITMO_AHORA.
+"""
+
+import datetime
+import os
+import sys
+from zoneinfo import ZoneInfo
+
+TZ = "Europe/Madrid"
+# (start, end, key, label); the single source of the block times.
+BLOQUES = [
+    ("09:00", "09:15", "daily", "daily"),
+    ("09:15", "09:45", "merge", "ventana de merge"),
+    ("09:45", "15:30", "desarrollo", "desarrollo"),
+    ("15:30", "16:00", "merge", "ventana de merge"),
+    ("16:00", "19:00", "definir", "definir"),
+]
+
+
+def nombre(bloque, manana=False):
+    inicio, fin, _, label = bloque
+    return f"{label} {inicio}–{fin}" + (" (mañana)" if manana else "")
+
+
+def main(argv):
+    if argv not in ([], ["--bloque"]):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    ahora = os.environ.get("RITMO_AHORA")
+    if ahora:
+        try:
+            ahora = datetime.datetime.strptime(ahora, "%H:%M").strftime("%H:%M")
+        except ValueError:
+            print(f"ritmo: RITMO_AHORA tiene que ser HH:MM: {ahora}", file=sys.stderr)
+            return 2
+    else:
+        ahora = datetime.datetime.now(ZoneInfo(TZ)).strftime("%H:%M")
+    actual = next((i for i, b in enumerate(BLOQUES) if b[0] <= ahora < b[1]), None)
+    if argv:
+        print("fuera" if actual is None else BLOQUES[actual][2])
+        return 0
+    if actual is None:
+        texto, siguiente = "fuera de horario", nombre(BLOQUES[0], manana=ahora >= BLOQUES[0][0])
+    elif actual + 1 < len(BLOQUES):
+        texto, siguiente = nombre(BLOQUES[actual]), nombre(BLOQUES[actual + 1])
+    else:
+        texto, siguiente = nombre(BLOQUES[actual]), nombre(BLOQUES[0], manana=True)
+    print(f"Ahora ({ahora} {TZ}): {texto}\nSiguiente: {siguiente}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

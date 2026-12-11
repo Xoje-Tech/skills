@@ -56,6 +56,7 @@ vive en ese proyecto.
 | --- | --- |
 | `estandar-proyecto` | Qué tiene que tener todo repo (estructura, AGENTS.md, ADR, verify igual a CI, hooks, secretos, skills y MCP fijados, entrega) y cómo auditar uno existente |
 | `tarea-en-worktree` | Flujo por defecto en Orca: issue aprobado, worktree con pi como worker, PR cuidado hasta quedar listo para merge; el orquestador mergea y borra el worktree con aprobación del humano |
+| `ritmo-de-trabajo` | Ciclo diario con workers de IA: bloques horarios (`scripts/ritmo`), Definition of Ready en el tablero "Trabajo", carril de dudas, merge por nivel de riesgo, cola de revisión y reporte diario |
 | `especificar-con-gherkin` | Definir una épica o capacidad con glosario y escenarios Gherkin acordados antes de las issues, mostrarlos en Markdown en issues y PRs (`scripts/escenarios-md`) y pasarlos a una suite de aceptación ejecutable |
 | `retrospectiva-epica` | Sólo a pedido: retrospectiva al cerrar una épica (valor contra escenarios, vocabulario, orquestación) sobre `retro`, con acciones antes de la épica siguiente |
 | `incorporar-tecnologia` | Sumar una dependencia, servicio, action o MCP: oficial primero, fijado a SHA, con aprobación; incluye el catálogo de fuentes ya revisadas |
