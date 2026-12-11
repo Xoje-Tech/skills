@@ -15,6 +15,9 @@ Criterios de aceptación (del issue):
 
 Fuera de alcance: <lo que el issue excluye>.
 
+Skills cuyo criterio de terminado aplica: <skill 1, skill 2…>. Antes de reportar, recorré la
+sección "Reporte" de cada una y marcá cada punto hecho o bloqueado con motivo.
+
 Autorización: el humano aprobó este lanzamiento. Estás autorizado a commitear, pushear esta
 rama, abrir el PR y corregirlo hasta que quede listo para merge, sin pedir permiso para eso.
 Sólo el merge queda fuera. No termines tu turno hasta reportar "listo para merge" o una
@@ -38,7 +41,8 @@ estandar-proyecto, y el AGENTS.md del proyecto, que gana ante cualquier diferenc
    revisión dentro del alcance. Sin debilitar controles ni `--no-verify`. Para poner la rama
    al día con la base usá `git merge origin/<base>`, nunca rebase ni force-push.
 4. Pará cuando esté listo para merge y reportá: URL del PR, estado de los checks, criterios
-   cubiertos y pendientes. No mergees.
+   cubiertos y pendientes, y el criterio de terminado de cada skill aplicada. "Pendiente
+   para otro issue" sólo si el issue o yo lo autorizamos. No mergees.
 
 Entorno compartido (la máquina la usan otros workers):
 - Sin `rm -rf` fuera de este worktree: temporales con `mktemp -d` o `tmp_path`, sin borrarlos.
