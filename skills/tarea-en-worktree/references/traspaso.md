@@ -45,7 +45,9 @@ estandar-proyecto, y el AGENTS.md del proyecto, que gana ante cualquier diferenc
    para otro issue" sólo si el issue o yo lo autorizamos. No mergees.
 
 Entorno compartido (la máquina la usan otros workers):
-- Sin `rm -rf` fuera de este worktree: temporales con `mktemp -d` o `tmp_path`, sin borrarlos.
+- Nunca `rm` de una ruta absoluta fuera de este worktree o de tu propia carpeta de
+  `mktemp -d` (ni siquiera `/dev/null`), y comprobá que las variables no estén vacías antes
+  de un `rm` (`"${dir:?}"`). Temporales con `mktemp -d` o `tmp_path`, sin borrarlos.
 - Nunca clones otro repo ni pases `repository_root` a un subagente; leelo por su ruta.
 - Nunca pruebas de estrés de CPU (`yes`, `stress`) ni `uv sync`/`npm ci` fuera del setup
   del worktree.

@@ -1,0 +1,54 @@
+{
+  "id": "d8835094-1978-43e1-90c8-ce7ca284ad6f",
+  "ok": true,
+  "result": {
+    "terminal": {
+      "handle": "term_e2ce7878-4f56-46bd-8b85-6c11fb246ebd",
+      "status": "running",
+      "tail": [
+        " ▎ $ git fetch -q origin; git rev-parse --short HEAD origin/develop; git diff origin/develop...origin/docs/hygiene-drift --stat|tail -3; git merge-tree --write-tree origin/d…",
+        " ▎",
+        "─ ❁ working… ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+        "›   type, or / for commands",
+        "Enjoying Gentle Shell? Ctrl+G stars gentle-shell and gentle-ai on GitHub, Alt+D never asks again                                                                             [star]",
+        " docs/139-docs-up-to-date                                                                           claude-opus-5-5 · low · claude │ ctx ▰▱▱▱▱▱▱▱ 8% (905k to compact) │ $0.693 sub │ usage 5h ▰▰▰▰▱▱▱▱ 55% · week ▰▰▰▰▱▱▱▱ 51% · alt+u"
+      ],
+      "truncated": true,
+      "limited": false,
+      "oldestCursor": "0",
+      "nextCursor": "3",
+      "latestCursor": "3",
+      "returnedLineCount": 6,
+      "tailRows": [
+        {
+          "wrapped": false,
+          "trailingSpaces": 58
+        },
+        {
+          "wrapped": false,
+          "trailingSpaces": 230
+        },
+        {
+          "wrapped": false,
+          "trailingSpaces": 53
+        },
+        {
+          "wrapped": false,
+          "trailingSpaces": 205
+        },
+        {
+          "wrapped": false,
+          "trailingSpaces": 53
+        },
+        {
+          "wrapped": false,
+          "trailingSpaces": 1
+        }
+      ],
+      "source": "screen"
+    }
+  },
+  "_meta": {
+    "runtimeId": "e9da1574-4399-4b30-9b01-7b932def8354"
+  }
+}

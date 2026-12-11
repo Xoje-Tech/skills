@@ -9,12 +9,14 @@ Events (each printed once while its condition lasts, again only after it clears)
   estres     a `yes`/`stress`/`stress-ng` process is alive; killed when its cwd is
              inside a worker worktree, only reported otherwise.
 
-A worker is an Orca terminal whose title contains 'π' (pi sets it).
+A worker is an Orca terminal whose title contains 'π' (pi sets it) or whose
+agentIdentity is 'pi'. The selector also matches a harness prompt line such as
+'Allow guarded git push?'.
 
 Usage: vigilar-workers [--once] [--interval <s>] [--root <dir>]
   --once        one round and exit (for cron, tests or an outer loop)
   --interval    seconds between rounds (default 60)
-  --root        only terminals whose worktree is under <dir>
+  --root        only terminals whose worktree is <dir> or under it
 
 Env: VIGILAR_STATE (dedup file, default $TMPDIR/vigilar-workers.state),
      VIGILAR_IDLE_ROUNDS (default 3), VIGILAR_LOAD_MAX (default 30),
@@ -32,7 +34,9 @@ import sys
 import tempfile
 import time
 
-SELECTOR = re.compile(r"navigate|enter select|Type something", re.IGNORECASE)
+SELECTOR = re.compile(
+    r"navigate|enter select|Type something|^[^\w\n]*Allow\b[^\n]*\?", re.IGNORECASE | re.MULTILINE
+)
 IDLE = re.compile(r"waiting for input", re.IGNORECASE)
 STRESS = re.compile(r"^(?:\S*/)?(?:yes|stress|stress-ng)(?:\s|$)")
 
@@ -52,12 +56,23 @@ def orca(*args: str) -> dict:
         return {}
 
 
+def is_worker(term: dict) -> bool:
+    return "π" in (term.get("title") or "") or term.get("agentIdentity") == "pi"
+
+
+def under(path: str, root: str) -> bool:
+    """True when path is root itself or inside it (both absolute, any trailing slash)."""
+    path, root = path.rstrip("/"), root.rstrip("/")
+    return bool(path) and (path == root or path.startswith(root + "/"))
+
+
 def workers(root: str | None) -> list[dict]:
     terms = orca("terminal", "list").get("terminals", [])
-    found = [t for t in terms if "π" in (t.get("title") or "")]
+    found = [t for t in terms if is_worker(t)]
     if root:
-        root = root.rstrip("/") + "/"
-        found = [t for t in found if (t.get("worktreePath") or "").startswith(root)]
+        root = os.path.realpath(os.path.expanduser(root))
+        found = [t for t in found if under(t.get("worktreePath") or "", root)
+                 or under(os.path.realpath(t.get("worktreePath") or "/"), root)]
     return found
 
 
@@ -104,9 +119,12 @@ def round_events(root: str | None, counts: dict[str, int]) -> dict[str, str]:
     terms = workers(root)
     for term in terms:
         text = screen(term["handle"])
-        last = " | ".join(line.strip() for line in text.splitlines() if line.strip())[-160:]
-        if SELECTOR.search(text):
-            active["sel:" + term["handle"]] = f"selector {label(term)}: {last}"
+        match = SELECTOR.search(text)
+        if match:
+            start = text.rfind("\n", 0, match.start()) + 1
+            end = text.find("\n", match.end())
+            line = text[start:end if end >= 0 else None].strip()
+            active["sel:" + term["handle"]] = f"selector {label(term)}: {line[:160]}"
         key = "idle:" + term["handle"]
         counts[key] = counts.get(key, 0) + 1 if IDLE.search(text) else 0
         if counts[key] >= idle_rounds:

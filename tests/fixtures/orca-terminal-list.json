@@ -1,0 +1,71 @@
+{
+  "id": "99b5e190-a443-4195-9461-725b7d78ef97",
+  "ok": true,
+  "result": {
+    "terminals": [
+      {
+        "handle": "term_e2ce7878-4f56-46bd-8b85-6c11fb246ebd",
+        "ptyId": "d2b92011-67b5-4550-a7ef-72ab719529c6::/home/owner/orca/workspaces/life-os/139-docs@@53278da0",
+        "incarnationId": "cd882312-6b17-4d56-8e13-a36992daf4a7",
+        "orphaned": false,
+        "worktreeId": "d2b92011-67b5-4550-a7ef-72ab719529c6::/home/owner/orca/workspaces/life-os/139-docs",
+        "worktreePath": "/home/owner/orca/workspaces/life-os/139-docs",
+        "branch": "refs/heads/docs/139-docs-up-to-date",
+        "tabId": "eff56499-230f-4720-a1fe-c7962eb7edfd",
+        "leafId": "0b02bcfb-af2c-4c00-ac70-f36f41a6ddce",
+        "title": "⠋ π - 139-docs",
+        "connected": true,
+        "writable": true,
+        "lastOutputAt": 1796993129197,
+        "preview": "                                                               [star]\ndocs/139-docs-up-to-date                                                                           claude-opus-5-5 · low · claude │ ctx ▰▱▱▱▱▱▱▱ 8% (905k to compact) │ $0.693 sub │ usage 5h ▰▰▰▰▱▱▱▱ 55% · week ▰▰▰▰▱▱▱▱ 51% · alt+u",
+        "executionHostId": "local",
+        "agentIdentity": "pi"
+      },
+      {
+        "handle": "term_ab9ab348-c8d4-4c84-a8bc-55e4f5c59839",
+        "ptyId": "d2b92011-67b5-4550-a7ef-72ab719529c6::/home/owner/orca/workspaces/life-os/139-docs@@fbf14f8c",
+        "incarnationId": "cccb5dad-f9a7-4f33-b250-714194c48cf7",
+        "orphaned": false,
+        "worktreeId": "d2b92011-67b5-4550-a7ef-72ab719529c6::/home/owner/orca/workspaces/life-os/139-docs",
+        "worktreePath": "/home/owner/orca/workspaces/life-os/139-docs",
+        "branch": "refs/heads/docs/139-docs-up-to-date",
+        "tabId": "97fbcf7e-a1e5-4323-9129-fc703c037ea2",
+        "leafId": "f4ec1450-dff8-443c-a46c-5164fe3e77c7",
+        "title": "~/o/w/l/139-docs",
+        "paneTitle": "Configuración",
+        "connected": true,
+        "writable": true,
+        "lastOutputAt": 1796993011717,
+        "preview": "l_git_hooks: already installed.\nsetup-worktree: environment ready\n…/139-docs ->  docs/139-docs-up-to-date                                                                                                                                                                     v26.13.1  took  3s    13:43\n󱗞",
+        "executionHostId": "local"
+      }
+    ],
+    "hostScope": {
+      "hostIds": [
+        "local"
+      ],
+      "omittedHostIds": [
+        "runtime:73852c7c-2c66-429e-a3df-87caeb328936"
+      ],
+      "omittedHostSelectors": [
+        {
+          "hostId": "runtime:73852c7c-2c66-429e-a3df-87caeb328936",
+          "selector": "--environment la-bestia"
+        }
+      ]
+    },
+    "topologyRevisions": {
+      "d2b92011-67b5-4550-a7ef-72ab719529c6::/home/owner/orca/projects/life-os": 250,
+      "d2b92011-67b5-4550-a7ef-72ab719529c6::/home/owner/orca/workspaces/life-os/135-storyboard-design": 250,
+      "cc9bdea1-8aa8-43b9-96d3-954206fb20b4::/home/owner/orca/projects/skills": 17,
+      "d2b92011-67b5-4550-a7ef-72ab719529c6::/home/owner/orca/workspaces/life-os/137-readonly-vault": 250,
+      "d2b92011-67b5-4550-a7ef-72ab719529c6::/home/owner/orca/workspaces/life-os/139-docs": 250,
+      "cc9bdea1-8aa8-43b9-96d3-954206fb20b4::/home/owner/orca/workspaces/skills/27-worker-scripts": 17
+    },
+    "totalCount": 2,
+    "truncated": false
+  },
+  "_meta": {
+    "runtimeId": "e9da1574-4399-4b30-9b01-7b932def8354"
+  }
+}
