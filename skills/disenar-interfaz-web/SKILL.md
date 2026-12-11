@@ -17,7 +17,7 @@ del stack: los ejemplos usan Python o TypeScript y se traducen al test runner de
 | `DESIGN.md` (raíz) | Sistema visual que leen los agentes: tokens en front matter y reglas en prosa | [design-md](references/design-md.md) |
 | `docs/flows.yaml` | Rutas GET, enlaces entre ellas y recorridos de usuario, como datos | [mapa de flujos](references/mapa-de-flujos.md) |
 | Test de alcanzabilidad | Toda ruta GET tiene una entrada; un recorrido que sólo hace clic llega a todas | [mapa de flujos](references/mapa-de-flujos.md#tests) |
-| Checks de UI en CI | `impeccable detect`, axe y capturas en 375, 768 y 1280 px | [checks](references/checks.md) |
+| Checks de UI | `impeccable detect`, axe y capturas en 375, 768 y 1280 px, en local y también en CI | [checks](references/checks.md) |
 | Checklist del PR | Leyes de UX revisadas en cada PR que toca UI | [leyes de UX](references/leyes-ux.md) |
 
 `AGENTS.md` enlaza `DESIGN.md` y `docs/flows.yaml`: todo agente que toca una plantilla, una
@@ -39,6 +39,10 @@ ruta o un estilo los lee antes.
   o la API nativa que recomienda.
 - **Toda ruta nueva entra al mapa** en el mismo PR, con al menos un enlace o botón que lleve a
   ella. Un formulario no cuenta como única entrada a una pantalla que se puede ver.
+- **Los checks corren en local en todo cambio de UI**, incluidas maquetas y artboards de
+  diseño, exista o no la CI. La CI es un segundo lugar donde corren, no una condición para
+  correrlos. Si una herramienta no puede correr (no está aprobada, falla el entorno), es un
+  bloqueo que se reporta con su motivo, nunca "pendiente para otro issue".
 - **Los checks se corrigen, no se silencian.** Ignorar una regla de impeccable o de axe va con
   comentario en línea y motivo, y se revisa en el PR.
 - Esta skill cubre el proceso y los checks automáticos; la revisión manual de accesibilidad
@@ -66,12 +70,16 @@ ruta o un estilo los lee antes.
 2. Si agrega o cambia rutas o enlaces, actualizar `docs/flows.yaml` primero; el test de
    alcanzabilidad falla hasta que la pantalla tenga entrada.
 3. Implementar con los componentes y tokens del sistema.
-4. Correr la verificación: tests de alcanzabilidad, `impeccable detect` sobre los archivos y la
-   URL local, axe por página y capturas en 375, 768 y 1280 px.
+4. Correr en local la verificación: tests de alcanzabilidad, `impeccable detect` sobre los
+   archivos y la URL local, axe por página y capturas en 375, 768 y 1280 px.
 5. Completar en el PR la [checklist de Leyes de UX](references/leyes-ux.md) y adjuntar las
-   capturas antes y después.
+   capturas antes y después, visibles en el cuerpo (formato en
+   [create-pull-request](../create-pull-request/SKILL.md#screenshots)).
 
 ## Reporte
+
+Este es el criterio de terminado: el cambio no está terminado mientras falte un punto, salvo
+que esté marcado como bloqueo con su motivo.
 
 Rutas y recorridos tocados, resultado de cada check (con hallazgos corregidos o ignorados y su
 motivo), capturas adjuntas, checklist de Leyes de UX y lo que quedó sin revisar a mano.
