@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Launch a pi worker in an Orca worktree, safely.
+#
+# Creates the worktree (or reuses the one on --branch), waits until its setup ends and
+# its shell is idle, sends exactly one line (`pi @<handoff>`) and checks that pi started.
+# It never types anything into the shell before pi.
+#
+# Usage:
+#   lanzar-worker --repo <path> --name <name> --branch <branch> --handoff <file>
+#                 [--issue <n>] [--timeout <s>] [--quiet <s>]
+#
+# Exit codes: 0 pi started; 2 bad arguments; 3 pi already runs there (nothing sent);
+# 4 timeout (shell never idle, or pi did not start); 5 orca failed.
+#
+# Env: WORKER_POLL (seconds between polls, default 1).
+set -euo pipefail
+
+usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+die() { local code=$1; shift; echo "lanzar-worker: $*" >&2; exit "$code"; }
+
+repo="" name="" branch="" handoff="" issue="" timeout=600 quiet=5
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --repo) repo=$2; shift 2 ;;
+    --name) name=$2; shift 2 ;;
+    --branch) branch=$2; shift 2 ;;
+    --handoff) handoff=$2; shift 2 ;;
+    --issue) issue=$2; shift 2 ;;
+    --timeout) timeout=$2; shift 2 ;;
+    --quiet) quiet=$2; shift 2 ;;
+    -h|--help) usage ;;
+    *) echo "lanzar-worker: opción desconocida: $1" >&2; usage ;;
+  esac
+done
+[ -n "$repo" ] && [ -n "$name" ] && [ -n "$branch" ] && [ -n "$handoff" ] || usage
+[ -f "$handoff" ] || die 2 "no existe el archivo de traspaso: $handoff"
+case "$handoff" in /*) ;; *) handoff="$PWD/$handoff" ;; esac
+case "$handoff" in *[[:space:]\$\'\"\(\)\;\&\|\<\>\`]*)
+  die 2 "la ruta del traspaso tiene caracteres que el shell interpreta: $handoff" ;;
+esac
+poll=${WORKER_POLL:-1}
+
+orca_json() { command orca "$@" --json || die 5 "falló: orca $*"; }
+
+# Prints the path of the worktree checked out on $branch, if any.
+worktree_path() {
+  orca_json worktree list | python3 -c '
+import json, sys
+branch = sys.argv[1]
+for w in json.load(sys.stdin)["result"]["worktrees"]:
+    if w.get("branch") in (branch, "refs/heads/" + branch):
+        print(w["path"]); break
+' "$branch"
+}
+
+# Prints "<handle>\t<state>" for the worktree terminal, state = pi | idle | busy | none.
+terminal_state() {
+  orca_json terminal list --worktree "path:$1" | python3 -c '
+import json, sys, time
+quiet_ms = float(sys.argv[1]) * 1000
+now_ms = time.time() * 1000
+terms = json.load(sys.stdin)["result"]["terminals"]
+for t in terms:
+    if "π" in (t.get("title") or ""):
+        print(t["handle"] + "\tpi"); sys.exit()
+for t in terms:
+    title = t.get("title") or ""
+    if title[:1] in "~/" and now_ms - (t.get("lastOutputAt") or 0) >= quiet_ms:
+        print(t["handle"] + "\tidle"); sys.exit()
+print((terms[0]["handle"] if terms else "-") + ("\tbusy" if terms else "\tnone"))
+' "$quiet"
+}
+
+screen_tail() {
+  command orca terminal read --terminal "$1" --screen --json 2>/dev/null | python3 -c '
+import json, sys
+tail = json.load(sys.stdin)["result"]["terminal"]["tail"]
+print("\n".join(line for line in tail if line.strip())[-800:])
+' || true
+}
+
+path=$(worktree_path)
+if [ -z "$path" ]; then
+  args=(worktree create --repo "path:$repo" --name "$name" --branch "$branch" --setup run)
+  [ -n "$issue" ] && args+=(--issue "$issue")
+  orca_json "${args[@]}" >/dev/null
+  path=$(worktree_path)
+  [ -n "$path" ] || die 5 "orca creó el worktree pero no aparece en la rama $branch"
+  echo "worktree creado: $path"
+else
+  echo "worktree existente: $path"
+fi
+
+# Wait for setup to finish and the shell to be idle. A terminal is created only if
+# the worktree has none.
+deadline=$(( $(date +%s) + timeout ))
+created=0 handle="" state=""
+while :; do
+  IFS=$'\t' read -r handle state < <(terminal_state "$path")
+  case "$state" in
+    pi) die 3 "pi ya corre en $handle ($path); no se envió nada" ;;
+    idle) break ;;
+    none)
+      if [ "$created" -eq 0 ]; then
+        orca_json terminal create --worktree "path:$path" >/dev/null; created=1
+      fi ;;
+  esac
+  [ "$(date +%s)" -lt "$deadline" ] || die 4 "el shell no quedó listo en ${timeout}s ($path); no se envió nada"
+  sleep "$poll"
+done
+
+orca_json terminal send --terminal "$handle" --text "pi @$handoff" --enter >/dev/null
+echo "enviado a $handle: pi @$handoff"
+
+while :; do
+  IFS=$'\t' read -r _ state < <(terminal_state "$path")
+  if [ "$state" = pi ]; then
+    echo "pi arrancó en $handle ($path)"
+    exit 0
+  fi
+  if [ "$(date +%s)" -ge "$deadline" ]; then
+    die 4 "pi no arrancó en $handle ($path). Pantalla:
+$(screen_tail "$handle")"
+  fi
+  sleep "$poll"
+done
