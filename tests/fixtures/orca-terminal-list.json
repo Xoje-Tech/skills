@@ -50,7 +50,7 @@
       "omittedHostSelectors": [
         {
           "hostId": "runtime:73852c7c-2c66-429e-a3df-87caeb328936",
-          "selector": "--environment la-bestia"
+          "selector": "--environment host-1"
         }
       ]
     },
