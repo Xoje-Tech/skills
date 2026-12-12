@@ -1,0 +1,85 @@
+---
+name: ritmo-de-trabajo
+description: Ciclo diario de trabajo con workers de IA - bloques horarios (daily, ventanas de merge, desarrollo, definir), Definition of Ready, carril de dudas, merge por nivel de riesgo, cola de revisión y reporte diario. Úsala al empezar una sesión de orquestador, antes de lanzar un worker o mergear, al planificar el día siguiente o al escribir el reporte diario.
+---
+
+# Ritmo de trabajo
+
+El día se trabaja en bloques fijos y el horizonte es **día a día**: la sesión de definir
+planifica sólo el día siguiente. La semana tiene 7 días iguales (un día de descanso está sin
+decidir). El orquestador aplica esta skill junto con
+[tarea en worktree](../tarea-en-worktree/SKILL.md), que define cómo se lanza y se cuida cada
+worker.
+
+## Bloques (Europe/Madrid)
+
+| Bloque | Hora | Qué entra |
+| --- | --- | --- |
+| Daily | 09:00–09:15 | Presentar el [reporte diario](references/reporte-diario.md) del día anterior y el plan con estimaciones |
+| Ventana de merge | 09:15–09:45 | El humano revisa los PRs de su nivel (ver Merge por riesgo) |
+| Desarrollo | 09:45–15:30 | Lanzar y cuidar workers; sin interrupciones salvo bloqueos reales de seguridad o datos |
+| Ventana de merge | 15:30–16:00 | Igual que la de la mañana |
+| Definir | 16:00–19:00 | Responder dudas de producto, aprobar diseños, acordar escenarios, partir en issues listos para mañana |
+
+**Al empezar cada sesión**, leer el reloj con [`scripts/ritmo`](scripts/ritmo) (imprime el
+bloque actual y el siguiente; `--bloque` sólo la clave), decir en qué bloque estamos y hacer
+sólo lo que le corresponde. Los workers nunca corren sin atender fuera del bloque de
+desarrollo ni de noche. La ventana de 5 horas de uso del modelo empieza con el primer
+lanzamiento; el chat de la sesión de definir gasta el mismo presupuesto.
+
+## Definition of Ready
+
+Ningún issue se lanza sin estar **listo**: el ítem del tablero "Trabajo" tiene
+`Etapa = Listo`. El trabajo que no está listo vive como borrador en el tablero; aprobarlo en
+la sesión de definir lo convierte en issue del repo correcto con `Etapa = Listo`. Antes de
+marcarlo, recorrer la [checklist de Ready](references/checklist-ready.md) punto por punto. El
+tablero y sus comandos: [tablero Trabajo](references/tablero-trabajo.md).
+
+`lanzar-worker` rechaza (sin crear ni enviar nada) un issue que no esté listo, un lanzamiento
+fuera del bloque de desarrollo, una cola de 5 o más PRs y un cuarto worker. Sólo se fuerza con
+el OK explícito del humano, con `--forzar "<motivo>"`, que deja el motivo como comentario en
+el issue.
+
+## Carril de dudas
+
+Una duda nunca deja a un worker esperando al humano:
+
+- **Técnica** (cómo implementar dentro del alcance): la decide el orquestador y la anota en
+  el issue con el motivo.
+- **De producto** (qué debe hacer el producto, alcance, textos visibles): comentario en el
+  issue con la etiqueta `duda-producto`; el worker sigue con lo que no depende
+  de ella y la deja como pregunta en el PR. La sesión de definir las lista
+  (`gh issue list --label duda-producto`) y el humano las responde.
+
+## Merge por riesgo
+
+| Nivel | Qué cambia | Quién mergea |
+| --- | --- | --- |
+| Bajo | Docs, tests, sin ítem de alto riesgo, CI verde, issue aprobado | El orquestador, sin esperar; lo lista en el reporte diario |
+| Medio | UI visible, cambios de comportamiento, contratos | El humano, en una ventana de merge |
+| Alto | Seguridad, firmas o aprobaciones, despliegue, datos | Verificación independiente y decisión del humano |
+
+En duda entre dos niveles, el más alto.
+
+## Cola de revisión
+
+Como mucho **3 workers** a la vez y ningún lanzamiento nuevo mientras **5 o más PRs no
+borrador** esperan revisión del humano en los repos configurados. Con la cola llena, el
+bloque de desarrollo se dedica a cuidar los PRs abiertos y a mergear los de nivel bajo.
+
+## Reporte diario
+
+Al cerrar el día (o en la daily, si no se hizo), completar la
+[plantilla](references/reporte-diario.md), presentarla en el chat y guardarla en el vault del
+humano en `machine/agent-logs/daily/<YYYY-MM-DD>.md`. La ruta del vault es configuración
+(`RITMO_VAULT`), está fuera de todo repo y nunca se escribe en uno.
+
+## Reporte
+
+Terminado significa, cada punto hecho o bloqueado con motivo:
+
+- El bloque actual se dijo al empezar y lo hecho le correspondía.
+- Cada issue lanzado estaba en `Listo` o tiene su `--forzar` con motivo en el issue.
+- Cada duda está decidida y anotada (técnica) o etiquetada `duda-producto` (producto).
+- Cada merge del orquestador es de nivel bajo y figura en el reporte diario.
+- El reporte diario está en el chat y en el vault.
