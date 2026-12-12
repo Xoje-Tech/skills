@@ -920,5 +920,35 @@ class HandoffRulesTest(unittest.TestCase):
         self.assertNotIn("09:45", LANZAR.read_text())
 
 
+class RetroRulesTest(unittest.TestCase):
+    """Rules from the 2026-12-11 retrospective (#38), each in one place."""
+
+    SKILLS = SCRIPTS.parent.parent
+
+    def flat(self, path: pathlib.Path) -> str:
+        return " ".join(path.read_text().split())
+
+    def test_main_is_the_default_branch_and_the_audit_checks_it(self) -> None:
+        skill = self.flat(self.SKILLS / "estandar-proyecto" / "SKILL.md")
+        self.assertIn("La rama por defecto de GitHub es `main` en todos los repos", skill)
+        self.assertIn("`target-branch: main`", skill)
+        self.assertIn("`--base`", skill)
+        self.assertIn("Rama por defecto", skill)
+
+    def test_approval_changes_walk_the_normal_flow_first(self) -> None:
+        text = self.flat(self.SKILLS / "tarea-en-worktree" / "SKILL.md")
+        self.assertIn("**Cambios en aprobaciones o firmas: primero el flujo normal.**", text)
+        self.assertIn("aprobar, avanzar de fase, rechazar y rehacer", text)
+        self.assertIn("con un ejemplo", text)
+
+    def test_how_the_orchestrator_asks_the_owner(self) -> None:
+        text = self.flat(self.SKILLS / "ritmo-de-trabajo" / "SKILL.md")
+        self.assertIn("## Cómo preguntarle al owner", text)
+        self.assertIn("Una decisión por mensaje", text)
+        self.assertIn("ejemplo concreto", text)
+        self.assertIn('"para" o "explicame"', text)
+        self.assertIn("sin preguntar nada", text)
+
+
 if __name__ == "__main__":
     unittest.main()
