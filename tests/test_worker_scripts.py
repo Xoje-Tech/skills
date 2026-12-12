@@ -869,6 +869,15 @@ class HandoffRulesTest(unittest.TestCase):
         self.assertNotIn("no\nnecesita issue", text)
         self.assertIn("también de mantenimiento", text)
 
+    def test_no_doc_lets_maintenance_skip_its_issue(self) -> None:
+        refs = SCRIPTS.parent.parent / "estandar-proyecto" / "references"
+        for name in ["entrega.md", "tarea-desde-issue.md"]:
+            with self.subTest(doc=name):
+                text = " ".join((refs / name).read_text().split())
+                self.assertNotIn("sin issue es mantenimiento", text)
+                self.assertNotIn("no necesita issue", text)
+                self.assertNotIn("no hay trabajo de producto", text)
+
     def test_question_lane_replaces_waiting_for_the_human(self) -> None:
         skill = SCRIPTS.parent
         for doc in [skill / "SKILL.md", skill / "references" / "traspaso.md"]:
