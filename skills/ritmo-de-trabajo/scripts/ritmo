@@ -5,7 +5,8 @@ Usage: ritmo [--bloque]
   --bloque  print only the key of the current block (daily, merge, desarrollo,
             definir or fuera), for scripts. lanzar-worker (skill tarea-en-worktree)
             reads it: BLOQUES below are the only block times.
-Env: RITMO_AHORA=HH:MM fixes the clock (tests, planning).
+Env: RITMO_AHORA=HH:MM fixes the clock only together with RITMO_TEST=1 (tests);
+     otherwise it is ignored, so it cannot skip the schedule.
 Exit codes: 0 ok; 2 bad arguments or bad RITMO_AHORA.
 """
 
@@ -34,7 +35,7 @@ def main(argv):
     if argv not in ([], ["--bloque"]):
         print(__doc__.strip(), file=sys.stderr)
         return 2
-    ahora = os.environ.get("RITMO_AHORA")
+    ahora = os.environ.get("RITMO_AHORA") if os.environ.get("RITMO_TEST") == "1" else None
     if ahora:
         try:
             ahora = datetime.datetime.strptime(ahora, "%H:%M").strftime("%H:%M")

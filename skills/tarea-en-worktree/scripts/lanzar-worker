@@ -42,7 +42,8 @@
 #
 # Env: WORKER_POLL (seconds between polls, default 1), WORKER_GUARDRAILS_PIN,
 # WORKER_PROJECT_OWNER, WORKER_PROJECT_NUMBER, WORKER_QUEUE_REPOS, WORKER_RITMO (same as
-# the options), WORKER_STATE_DIR, RITMO_AHORA (HH:MM, fixes the clock; passed to ritmo).
+# the options), WORKER_STATE_DIR, RITMO_AHORA and RITMO_TEST (passed to ritmo, which reads the clock
+# from RITMO_AHORA only with RITMO_TEST=1).
 set -euo pipefail
 
 usage() { awk 'NR > 1 && !/^#/ {exit} NR > 1' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
@@ -194,26 +195,6 @@ gh("project", "item-edit", "--id", item, "--project-id", project, "--field-id", 
 PY
 }
 
-origin=$(git -C "$repo" remote get-url origin) || die 5 "falló git remote get-url origin en $repo"
-slug=$(gh repo view "$origin" --json nameWithOwner | python3 -c 'import json,sys; print(json.load(sys.stdin)["nameWithOwner"])') ||
-  die 5 "falló gh repo view $origin"
-checks=$(rhythm_checks) || die 5 "falló la comprobación de ritmo; no se lanzó nada"
-item=$(printf '%s\n' "$checks" | awk -F'\t' '$1 == "item" {print $2}')
-refusals=$(printf '%s\n' "$checks" | awk -F'\t' '$1 == "rechazo" {print "- " $3}')
-echo "workers lanzados corriendo: $(printf '%s\n' "$checks" | awk -F'\t' '$1 == "workers" {print $2}') (máximo 3)"
-if [ -n "$refusals" ]; then
-  if [ "$forzado" -eq 0 ]; then
-    code=$(printf '%s\n' "$checks" | awk -F'\t' '$1 == "rechazo" {print $2; exit}')
-    die "$code" "no se lanza; no se creó ni envió nada:
-$refusals
-Sólo con el OK del humano: --forzar \"<motivo>\" (queda comentado en el issue)."
-  fi
-  printf 'Lanzamiento forzado con el OK del humano: %s\n\nNegativas omitidas:\n%s\n' \
-    "$forzar" "$refusals" | gh issue comment "$issue" -R "$slug" --body-file - >/dev/null ||
-    die 5 "falló gh issue comment $issue; no se lanzó nada"
-  echo "lanzamiento forzado ($forzar):"; echo "$refusals"
-fi
-
 orca_json() { command orca "$@" --json || die 5 "falló: orca $*"; }
 
 # Prints the path of the worktree checked out on $branch, if any.
@@ -259,6 +240,33 @@ tail = json.load(sys.stdin)["result"]["terminal"]["tail"]
 print("\n".join(line for line in tail if line.strip())[-800:])
 ' || true
 }
+
+# A worker that already runs answers 3 before any rhythm check.
+path=$(worktree_path)
+if [ -n "$path" ]; then
+  IFS=$'\t' read -r handle state < <(terminal_state "$path")
+  [ "$state" = pi ] && die 3 "pi ya corre en $handle ($path); no se envió nada"
+fi
+
+origin=$(git -C "$repo" remote get-url origin) || die 5 "falló git remote get-url origin en $repo"
+slug=$(gh repo view "$origin" --json nameWithOwner | python3 -c 'import json,sys; print(json.load(sys.stdin)["nameWithOwner"])') ||
+  die 5 "falló gh repo view $origin"
+checks=$(rhythm_checks) || die 5 "falló la comprobación de ritmo; no se lanzó nada"
+item=$(printf '%s\n' "$checks" | awk -F'\t' '$1 == "item" {print $2}')
+refusals=$(printf '%s\n' "$checks" | awk -F'\t' '$1 == "rechazo" {print "- " $3}')
+echo "workers lanzados corriendo: $(printf '%s\n' "$checks" | awk -F'\t' '$1 == "workers" {print $2}') (máximo 3)"
+if [ -n "$refusals" ]; then
+  if [ "$forzado" -eq 0 ]; then
+    code=$(printf '%s\n' "$checks" | awk -F'\t' '$1 == "rechazo" {print $2; exit}')
+    die "$code" "no se lanza; no se creó ni envió nada:
+$refusals
+Sólo con el OK del humano: --forzar \"<motivo>\" (queda comentado en el issue)."
+  fi
+  printf 'Lanzamiento forzado con el OK del humano: %s\n\nNegativas omitidas:\n%s\n' \
+    "$forzar" "$refusals" | gh issue comment "$issue" -R "$slug" --body-file - >/dev/null ||
+    die 5 "falló gh issue comment $issue; no se lanzó nada"
+  echo "lanzamiento forzado ($forzar):"; echo "$refusals"
+fi
 
 path=$(worktree_path)
 if [ -z "$path" ]; then

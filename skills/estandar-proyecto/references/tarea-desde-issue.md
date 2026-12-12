@@ -1,8 +1,8 @@
 # Tarea desde un issue
 
 Cómo un agente lleva trabajo de producto (una funcionalidad, un formulario, una escritura de
-datos) desde el issue hasta el PR que lo cierra. Mantenimiento (CI, dependencias, docs) no
-necesita issue.
+datos) desde el issue hasta el PR que lo cierra. Sin issue no hay trabajo, también de mantenimiento
+(CI, dependencias, docs).
 
 ## Reglas
 

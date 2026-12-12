@@ -31,8 +31,7 @@ El worker es siempre pi.
 - **Ante un término ambiguo, preguntar.** Si una palabra del pedido admite dos lecturas, parar
   y preguntar al humano antes de proponer; la respuesta va al glosario.
 - **Sin issue aprobado no hay trabajo**, tampoco de mantenimiento (CI, dependencias, docs):
-  todo lanzamiento lleva su issue y `lanzar-worker` exige `--issue` sin excepción. Esta regla
-  gana sobre la excepción de mantenimiento de
+  todo lanzamiento lleva su issue y `lanzar-worker` exige `--issue` sin excepción, como en
   [tarea desde issue](../estandar-proyecto/references/tarea-desde-issue.md).
 - **Aprobación humana para crear el issue.** Lanzar no pide otra: lo habilita la Definition
   of Ready (`Etapa = Listo` en el tablero), y forzar un issue no listo pide el OK explícito
@@ -97,7 +96,8 @@ El worker es siempre pi.
    guardrails. Sale con 2, sin llamar a nada, si falta `--issue` o no encuentra el script
    `ritmo`.
 
-   Después de la prueba de guardrails, y antes de crear o enviar nada, comprueba el
+   Después de la prueba de guardrails, si pi ya corre en el worktree de esa rama sale con 3
+   antes de cualquier otra negativa. Si no, y antes de crear o enviar nada, comprueba el
    [ritmo](../ritmo-de-trabajo/SKILL.md) y rechaza con su código: 7 si el issue no está
    abierto con `Etapa = Listo` en el proyecto, 8 fuera del bloque de desarrollo, 9 con 5 o
    más PRs no borrador abiertos en los repos de la cola (los de autores bot, como
@@ -110,7 +110,7 @@ El worker es siempre pi.
 
    - **Horarios: una sola fuente.** Los bloques viven sólo en el script `ritmo` de
      [ritmo de trabajo](../ritmo-de-trabajo/SKILL.md); `lanzar-worker` le pregunta
-     `ritmo --bloque` (con el mismo `RITMO_AHORA`) y, fuera de desarrollo, cita su salida en
+     `ritmo --bloque` (que sólo acepta `RITMO_AHORA` con `RITMO_TEST=1`, en tests) y, fuera de desarrollo, cita su salida en
      la negativa. Cada skill se instala por su propio pin, pero ambas en el mismo directorio
      de skills, así que lo busca al lado: `../../ritmo-de-trabajo/scripts/ritmo` desde su
      propia carpeta `scripts/`. Si `ritmo-de-trabajo` está en otro sitio, `WORKER_RITMO`

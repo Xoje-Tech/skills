@@ -239,6 +239,7 @@ class FakeEnv:
             "WORKER_PROJECT_NUMBER": "4",
             "WORKER_QUEUE_REPOS": "acme/app,acme/other",
             "RITMO_AHORA": "10:00",
+            "RITMO_TEST": "1",
             "WORKER_STATE_DIR": str(self.dir / "lanzar-worker-state"),
         }
         self.env.pop("WORKER_RITMO", None)
@@ -305,7 +306,8 @@ class LanzarWorkerTest(unittest.TestCase):
     def test_reuses_existing_worktree(self) -> None:
         fake = FakeEnv(self, {
             "worktrees": [{"path": WT, "branch": "refs/heads/feat/42-demo"}],
-            "terminal_lists": [[terminal("term_1", "~/o/w/42-demo")],
+            "terminal_lists": [[terminal("term_1", "~/o/w/42-demo")],  # pre-check
+                               [terminal("term_1", "~/o/w/42-demo")],
                                [terminal("term_1", "π - 42-demo")]],
         })
         result = fake.run(LANZAR, *lanzar_args(fake))
@@ -677,6 +679,7 @@ class GuardrailsTest(unittest.TestCase):
     def fake(self) -> FakeEnv:
         return FakeEnv(self, {"worktrees": [{"path": WT, "branch": "refs/heads/feat/42-demo"}],
                               "terminal_lists": [[terminal("term_1", "~/o/w/42-demo")],
+                                                 [terminal("term_1", "~/o/w/42-demo")],
                                                  [terminal("term_1", "π - 42-demo")]]})
 
     def test_check_alone_passes_with_pinned_read_only_config(self) -> None:
@@ -823,6 +826,33 @@ class VigilarWorkersTest(unittest.TestCase):
         self.assertEqual([e for e in self.once(fake) if "102" in e], [])
 
 
+class RelaunchAndClockTest(unittest.TestCase):
+    def test_relaunch_of_a_running_worker_answers_3_before_the_hour(self) -> None:
+        fake = FakeEnv(self, {
+            "worktrees": [{"path": WT, "branch": "refs/heads/feat/42-demo"}],
+            "terminal_lists": [[terminal("term_1", "π - 42-demo")]],
+        })
+        fake.env["RITMO_AHORA"] = "20:00"
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 3, result.stderr)
+        self.assertIn("pi ya corre", result.stderr)
+        self.assertNotIn("fuera del bloque", result.stderr)
+        self.assertEqual(fake.sends(), [])
+        self.assertFalse([c for c in fake.calls() if c[:1] == ["gh"]])
+
+    def test_ritmo_ahora_is_ignored_outside_tests(self) -> None:
+        fake = FakeEnv(self, {
+            "created": {"path": WT, "branch": "refs/heads/feat/42-demo"},
+            "terminal_lists": [[terminal("term_1", "~/o/w/42-demo")],
+                               [terminal("term_1", "π - 42-demo")]],
+        })
+        del fake.env["RITMO_TEST"]
+        fake.env["RITMO_AHORA"] = "25:99"  # a read value would make ritmo fail (exit 5)
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertIn(result.returncode, (0, 8), result.stderr)
+        self.assertNotIn("RITMO_AHORA", result.stderr)
+
+
 class HandoffRulesTest(unittest.TestCase):
     def test_handoff_and_skill_forbid_rm_outside_worktree(self) -> None:
         skill = SCRIPTS.parent
@@ -832,6 +862,12 @@ class HandoffRulesTest(unittest.TestCase):
                 self.assertIn("ruta absoluta fuera", text)
                 self.assertIn("mktemp -d", text)
                 self.assertIn(":?}", text)
+
+    def test_maintenance_always_needs_an_issue(self) -> None:
+        doc = SCRIPTS.parent.parent / "estandar-proyecto" / "references" / "tarea-desde-issue.md"
+        text = doc.read_text()
+        self.assertNotIn("no\nnecesita issue", text)
+        self.assertIn("también de mantenimiento", text)
 
     def test_question_lane_replaces_waiting_for_the_human(self) -> None:
         skill = SCRIPTS.parent

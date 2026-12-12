@@ -18,7 +18,7 @@ RITMO = pathlib.Path(__file__).resolve().parent.parent / "skills" / "ritmo-de-tr
 def ritmo(ahora: str | None, *args: str) -> subprocess.CompletedProcess:
     env = {k: v for k, v in os.environ.items() if k != "RITMO_AHORA"}
     if ahora is not None:
-        env["RITMO_AHORA"] = ahora
+        env.update(RITMO_AHORA=ahora, RITMO_TEST="1")
     return subprocess.run([str(RITMO), *args], env=env, capture_output=True, text=True, timeout=10)
 
 
@@ -61,6 +61,14 @@ class RitmoTest(unittest.TestCase):
         result = ritmo("25:99")
         self.assertEqual(result.returncode, 2)
         self.assertIn("RITMO_AHORA", result.stderr)
+
+
+    def test_ritmo_ahora_is_ignored_outside_tests(self) -> None:
+        env = {k: v for k, v in os.environ.items() if k != "RITMO_TEST"}
+        env["RITMO_AHORA"] = "25:99"  # would be exit 2 if it were read
+        result = subprocess.run([str(RITMO)], env=env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("25:99", result.stdout)
 
 
 if __name__ == "__main__":
