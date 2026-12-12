@@ -14,8 +14,8 @@
 
 - Plantilla en `.github/pull_request_template.md`: qué cambia, por qué, cómo se verificó,
   riesgos y evidencia antes/después (salida, captura o video según el cambio).
-- El PR enlaza su issue con `Closes #n`: el merge lo cierra. Un PR sin issue es mantenimiento
-  (CI, dependencias, docs), no producto.
+- El PR enlaza su issue con `Closes #n`: el merge lo cierra. Todo PR tiene su issue,
+  también el de mantenimiento (CI, dependencias, docs).
 - PRs grandes se dividen en una cadena de PRs pequeñas.
 - Formularios de issues versionados (`.github/ISSUE_TEMPLATE/`) para bugs y pedidos, con
   campo de criterios de aceptación.

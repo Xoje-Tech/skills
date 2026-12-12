@@ -1,0 +1,106 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "ok": true,
+  "result": {
+    "terminals": [
+      {
+        "handle": "term_00000000-0000-4000-8000-000000000002",
+        "ptyId": "00000000-0000-4000-8000-000000000003::/work/orca/projects/life-os@@320d65c8",
+        "incarnationId": "00000000-0000-4000-8000-000000000004",
+        "orphaned": false,
+        "worktreeId": "00000000-0000-4000-8000-000000000003::/work/orca/projects/life-os",
+        "worktreePath": "/work/orca/projects/life-os",
+        "branch": "refs/heads/develop",
+        "tabId": "00000000-0000-4000-8000-000000000005",
+        "leafId": "00000000-0000-4000-8000-000000000006",
+        "title": "π - life-os",
+        "connected": true,
+        "writable": true,
+        "lastOutputAt": 1797033038650,
+        "preview": "el orquestador responde en el clon principal",
+        "executionHostId": "local",
+        "agentIdentity": "pi"
+      },
+      {
+        "handle": "term_00000000-0000-4000-8000-000000000007",
+        "ptyId": "00000000-0000-4000-8000-000000000008::/work/orca/workspaces/skills/34-ritmo@@a58cf419",
+        "incarnationId": "00000000-0000-4000-8000-000000000009",
+        "orphaned": false,
+        "worktreeId": "00000000-0000-4000-8000-000000000008::/work/orca/workspaces/skills/34-ritmo",
+        "worktreePath": "/work/orca/workspaces/skills/34-ritmo",
+        "branch": "refs/heads/feat/34-lanzar-worker-ready",
+        "tabId": "00000000-0000-4000-8000-000000000010",
+        "leafId": "00000000-0000-4000-8000-000000000011",
+        "title": "⠋ π - 34-ritmo",
+        "connected": true,
+        "writable": true,
+        "lastOutputAt": 1797033038548,
+        "preview": "›   type, or / for commands",
+        "executionHostId": "local",
+        "agentIdentity": "pi"
+      },
+      {
+        "handle": "term_00000000-0000-4000-8000-000000000012",
+        "ptyId": "00000000-0000-4000-8000-000000000003::/work/orca/workspaces/life-os/retrospectiva@@ea958ed8",
+        "incarnationId": "00000000-0000-4000-8000-000000000013",
+        "orphaned": false,
+        "worktreeId": "00000000-0000-4000-8000-000000000003::/work/orca/workspaces/life-os/retrospectiva",
+        "worktreePath": "/work/orca/workspaces/life-os/retrospectiva",
+        "branch": "refs/heads/owner/retrospectiva",
+        "tabId": "00000000-0000-4000-8000-000000000014",
+        "leafId": "00000000-0000-4000-8000-000000000015",
+        "title": "π - retrospectiva",
+        "connected": true,
+        "writable": true,
+        "lastOutputAt": 1797024742027,
+        "preview": "›   type, or / for commands",
+        "executionHostId": "local",
+        "agentIdentity": "pi"
+      },
+      {
+        "handle": "term_00000000-0000-4000-8000-000000000016",
+        "ptyId": "00000000-0000-4000-8000-000000000008::/work/orca/projects/skills@@1b62da50",
+        "incarnationId": "00000000-0000-4000-8000-000000000017",
+        "orphaned": true,
+        "recordedPaneKey": "00000000-0000-4000-8000-000000000018:00000000-0000-4000-8000-000000000019",
+        "worktreeId": "00000000-0000-4000-8000-000000000008::/work/orca/projects/skills",
+        "worktreePath": "/work/orca/projects/skills",
+        "branch": "refs/heads/feat/vendor-tech-skills",
+        "tabId": "pty:00000000-0000-4000-8000-000000000008::/work/orca/projects/skills@@1b62da50",
+        "leafId": "pty:00000000-0000-4000-8000-000000000008::/work/orca/projects/skills@@1b62da50",
+        "title": "π - skills",
+        "connected": true,
+        "writable": true,
+        "lastOutputAt": null,
+        "preview": "›   type, or / for commands",
+        "executionHostId": "local",
+        "agentIdentity": "pi"
+      }
+    ],
+    "hostScope": {
+      "hostIds": [
+        "local"
+      ],
+      "omittedHostIds": [
+        "runtime:00000000-0000-4000-8000-000000000020"
+      ],
+      "omittedHostSelectors": [
+        {
+          "hostId": "runtime:00000000-0000-4000-8000-000000000020",
+          "selector": "--environment host-1"
+        }
+      ]
+    },
+    "topologyRevisions": {
+      "00000000-0000-4000-8000-000000000003::/work/orca/projects/life-os": 317,
+      "00000000-0000-4000-8000-000000000008::/work/orca/workspaces/skills/34-ritmo": 30,
+      "00000000-0000-4000-8000-000000000003::/work/orca/workspaces/life-os/retrospectiva": 317,
+      "00000000-0000-4000-8000-000000000008::/work/orca/projects/skills": 30
+    },
+    "totalCount": 4,
+    "truncated": false
+  },
+  "_meta": {
+    "runtimeId": "00000000-0000-4000-8000-000000000021"
+  }
+}

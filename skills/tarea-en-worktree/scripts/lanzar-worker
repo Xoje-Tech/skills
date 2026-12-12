@@ -6,31 +6,54 @@
 # It never types anything into the shell before pi.
 #
 # Usage:
-#   lanzar-worker --repo <path> --name <name> --branch <branch> --handoff <file>
-#                 [--base <ref>] [--issue <n>] [--timeout <s>] [--quiet <s>]
-#                 [--guardrails-pin <file>]
+#   lanzar-worker --repo <path> --name <name> --branch <branch> --handoff <file> --issue <n>
+#                 [--base <ref>] [--timeout <s>] [--quiet <s>] [--ritmo <path>]
+#                 [--guardrails-pin <file>] [--project-owner <o>] [--project-number <n>]
+#                 [--queue-repos <owner/repo,...>] [--forzar <motivo>]
 #   lanzar-worker --check-guardrails [--guardrails-pin <file>]
 #
+# --issue is required for every launch, maintenance included.
 # --base: ref the new worktree starts from, after `git fetch origin` (default
 #   origin/develop when it exists, else the remote default branch).
 # Guardrails proof: before launching (and alone with --check-guardrails, to run when the
 #   worker ends) it reads the pin file, one line `<sha256>  <config path>`, kept by the
 #   owner outside every repo. The config must exist, not be writable by group/others and
 #   match the sha256; the pin file must not be writable by group/others either.
+# Rhythm checks (skill ritmo-de-trabajo), after the guardrails proof and before anything
+#   is fetched, created or sent: the issue is open and its item in the project has
+#   Etapa = Listo; `ritmo --bloque` says desarrollo; fewer than 5 open non-draft PRs by
+#   non-bot authors in the queue repos (default: the launch repo); fewer than 3 workers
+#   launched by this script still running pi. --forzar <motivo> (only with the owner's OK)
+#   launches anyway and comments the reason and the overridden refusals on the issue.
+#   When pi starts, the worktree goes to the registry and the item moves to
+#   Etapa = En curso (if that fails it only warns; move it by hand).
+# Block times: one source, the `ritmo` script of the skill ritmo-de-trabajo. Found at
+#   --ritmo, else WORKER_RITMO, else ../../ritmo-de-trabajo/scripts/ritmo from this
+#   script (both skills installed side by side in the same skills directory).
+# Worker registry: $WORKER_STATE_DIR/workers (default
+#   ${XDG_STATE_HOME:-~/.local/state}/lanzar-worker/workers), one worktree path per line,
+#   outside every repo. Only pi terminals (not orphaned) in those worktrees count as
+#   workers: never the main clone, the orchestrator or human sessions.
 #
-# Exit codes: 0 pi started (or guardrails ok); 2 bad arguments; 3 pi already runs there
-# (nothing sent); 4 timeout (shell never idle, or pi did not start); 5 orca or git
-# failed; 6 guardrails proof failed (nothing created or sent).
+# Exit codes: 0 pi started (or guardrails ok); 2 bad arguments or configuration; 3 pi
+# already runs there (nothing sent); 4 timeout (shell never idle, or pi did not start);
+# 5 orca, git or gh failed; 6 guardrails proof failed; 7 issue not ready; 8 outside the
+# development block; 9 review queue full; 10 already 3 workers. 6-10 create or send nothing.
 #
-# Env: WORKER_POLL (seconds between polls, default 1), WORKER_GUARDRAILS_PIN (pin file,
-# same as --guardrails-pin).
+# Env: WORKER_POLL (seconds between polls, default 1), WORKER_GUARDRAILS_PIN,
+# WORKER_PROJECT_OWNER, WORKER_PROJECT_NUMBER, WORKER_QUEUE_REPOS, WORKER_RITMO (same as
+# the options), WORKER_STATE_DIR, RITMO_AHORA and RITMO_TEST (passed to ritmo, which reads the clock
+# from RITMO_AHORA only with RITMO_TEST=1).
 set -euo pipefail
 
-usage() { sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { awk 'NR > 1 && !/^#/ {exit} NR > 1' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 die() { local code=$1; shift; echo "lanzar-worker: $*" >&2; exit "$code"; }
 
 repo="" name="" branch="" handoff="" issue="" base="" timeout=600 quiet=5
-pin=${WORKER_GUARDRAILS_PIN:-} check_only=0
+pin=${WORKER_GUARDRAILS_PIN:-} check_only=0 forzar="" forzado=0
+project_owner=${WORKER_PROJECT_OWNER:-} project_number=${WORKER_PROJECT_NUMBER:-}
+queue_repos=${WORKER_QUEUE_REPOS:-} ritmo=${WORKER_RITMO:-}
+state_dir=${WORKER_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/lanzar-worker}
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) repo=$2; shift 2 ;;
@@ -41,6 +64,11 @@ while [ $# -gt 0 ]; do
     --base) base=$2; shift 2 ;;
     --guardrails-pin) pin=$2; shift 2 ;;
     --check-guardrails) check_only=1; shift ;;
+    --project-owner) project_owner=$2; shift 2 ;;
+    --project-number) project_number=$2; shift 2 ;;
+    --queue-repos) queue_repos=$2; shift 2 ;;
+    --ritmo) ritmo=$2; shift 2 ;;
+    --forzar) forzar=$2; forzado=1; shift 2 ;;
     --timeout) timeout=$2; shift 2 ;;
     --quiet) quiet=$2; shift 2 ;;
     -h|--help) usage ;;
@@ -81,13 +109,91 @@ PY
 
 if [ "$check_only" -eq 1 ]; then check_guardrails; exit 0; fi
 [ -n "$repo" ] && [ -n "$name" ] && [ -n "$branch" ] && [ -n "$handoff" ] || usage
+[ -n "$issue" ] || die 2 "falta --issue: todo lanzamiento, también el de mantenimiento, va con su issue"
+ritmo=${ritmo:-$(dirname "$0")/../../ritmo-de-trabajo/scripts/ritmo}
+[ -f "$ritmo" ] && [ -x "$ritmo" ] ||
+  die 2 "no se encuentra el script ritmo de la skill ritmo-de-trabajo en $ritmo; instalá esa skill junto a esta o indicá su ruta con WORKER_RITMO (o --ritmo)"
 [ -f "$handoff" ] || die 2 "no existe el archivo de traspaso: $handoff"
 case "$handoff" in /*) ;; *) handoff="$PWD/$handoff" ;; esac
 case "$handoff" in *[[:space:]\$\'\"\(\)\;\&\|\<\>\`]*)
   die 2 "la ruta del traspaso tiene caracteres que el shell interpreta: $handoff" ;;
 esac
+if [ "$forzado" -eq 1 ] && [ -z "${forzar//[[:space:]]/}" ]; then
+  die 2 "--forzar necesita un motivo (el OK del humano)"
+fi
+[ -n "$project_owner" ] && [ -n "$project_number" ] ||
+  die 2 "falta el proyecto: WORKER_PROJECT_OWNER y WORKER_PROJECT_NUMBER (o --project-owner y --project-number)"
 poll=${WORKER_POLL:-1}
 check_guardrails
+
+# Prints "item\t<id>" for the issue's project item and "rechazo\t<code>\t<reason>" per
+# refusal; exits 1 if gh or orca fail.
+rhythm_checks() {
+  python3 - "$slug" "$issue" "$project_owner" "$project_number" "${queue_repos:-$slug}" \
+    "$ritmo" "$state_dir/workers" <<'PY'
+import json, os, subprocess, sys
+slug, issue, owner, number, queue, ritmo, registry = sys.argv[1:]
+def text(*cmd):
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        print(f"lanzar-worker: falló: {' '.join(cmd)}\n{r.stderr.strip()}", file=sys.stderr)
+        sys.exit(1)
+    return r.stdout
+def run(*cmd):
+    return json.loads(text(*cmd))
+def refuse(code, reason):
+    print(f"rechazo\t{code}\t{reason}")
+info = run("gh", "issue", "view", issue, "-R", slug, "--json", "number,url,state")
+items = run("gh", "project", "item-list", number, "--owner", owner, "--format", "json",
+            "--limit", "1000")["items"]
+item = next((i for i in items if (i.get("content") or {}).get("url") == info["url"]), None)
+if info["state"] != "OPEN":
+    refuse(7, f"el issue #{issue} está cerrado")
+elif item is None:
+    refuse(7, f"el issue #{issue} no está en el proyecto {owner}/{number}")
+elif item.get("etapa") != "Listo":
+    refuse(7, f"el issue #{issue} no está listo: Etapa = {item.get('etapa') or '(vacía)'} en el proyecto {owner}/{number}")
+if item:
+    print(f"item\t{item['id']}")
+# Development block: the times live only in ritmo-de-trabajo's `ritmo` script.
+if text(ritmo, "--bloque").strip() != "desarrollo":
+    reloj = "; ".join(line for line in text(ritmo).splitlines() if line.strip())
+    refuse(8, f"fuera del bloque de desarrollo ({reloj})")
+repos = [r.strip() for r in queue.split(",") if r.strip()]
+open_prs = sum(1 for r in repos for pr in run("gh", "pr", "list", "-R", r, "--state", "open",
+               "--json", "number,isDraft,title,url,author", "--limit", "200")
+               if not pr["isDraft"] and not (pr.get("author") or {}).get("is_bot"))
+if open_prs >= 5:
+    refuse(9, f"{open_prs} PRs esperan revisión en {', '.join(repos)} (máximo 4)")
+# Workers: pi terminals, not orphaned, in a worktree this script launched.
+try:
+    launched = {line.strip().rstrip("/") for line in open(registry) if line.strip()}
+except FileNotFoundError:
+    launched = set()
+terms = run("orca", "terminal", "list", "--json")["result"]["terminals"]
+workers = sum(1 for t in terms if "π" in (t.get("title") or "") and not t.get("orphaned")
+              and (t.get("worktreePath") or "").rstrip("/") in launched)
+print(f"workers\t{workers}")
+if workers >= 3:
+    refuse(10, f"ya corren {workers} workers (máximo 3)")
+PY
+}
+
+# Moves the project item to Etapa = En curso.
+move_en_curso() {
+  python3 - "$1" "$project_owner" "$project_number" <<'PY'
+import json, subprocess, sys
+item, owner, number = sys.argv[1:]
+def gh(*args):
+    return subprocess.run(["gh", *args], capture_output=True, text=True, check=True).stdout
+project = json.loads(gh("project", "view", number, "--owner", owner, "--format", "json"))["id"]
+fields = json.loads(gh("project", "field-list", number, "--owner", owner, "--format", "json"))["fields"]
+etapa = next(f for f in fields if f["name"] == "Etapa")
+option = next(o["id"] for o in etapa["options"] if o["name"] == "En curso")
+gh("project", "item-edit", "--id", item, "--project-id", project, "--field-id", etapa["id"],
+   "--single-select-option-id", option)
+PY
+}
 
 orca_json() { command orca "$@" --json || die 5 "falló: orca $*"; }
 
@@ -120,6 +226,13 @@ print((terms[0]["handle"] if terms else "-") + ("\tbusy" if terms else "\tnone")
 ' "$quiet"
 }
 
+# Adds the worktree to the registry of launched workers (once).
+register_worker() {
+  mkdir -p "$state_dir" && touch "$state_dir/workers" &&
+    { grep -qxF -- "$1" "$state_dir/workers" || printf '%s\n' "$1" >> "$state_dir/workers"; } ||
+    echo "lanzar-worker: aviso: no se pudo registrar $1 en $state_dir/workers" >&2
+}
+
 screen_tail() {
   command orca terminal read --terminal "$1" --screen --json 2>/dev/null | python3 -c '
 import json, sys
@@ -127,6 +240,33 @@ tail = json.load(sys.stdin)["result"]["terminal"]["tail"]
 print("\n".join(line for line in tail if line.strip())[-800:])
 ' || true
 }
+
+# A worker that already runs answers 3 before any rhythm check.
+path=$(worktree_path)
+if [ -n "$path" ]; then
+  IFS=$'\t' read -r handle state < <(terminal_state "$path")
+  [ "$state" = pi ] && die 3 "pi ya corre en $handle ($path); no se envió nada"
+fi
+
+origin=$(git -C "$repo" remote get-url origin) || die 5 "falló git remote get-url origin en $repo"
+slug=$(gh repo view "$origin" --json nameWithOwner | python3 -c 'import json,sys; print(json.load(sys.stdin)["nameWithOwner"])') ||
+  die 5 "falló gh repo view $origin"
+checks=$(rhythm_checks) || die 5 "falló la comprobación de ritmo; no se lanzó nada"
+item=$(printf '%s\n' "$checks" | awk -F'\t' '$1 == "item" {print $2}')
+refusals=$(printf '%s\n' "$checks" | awk -F'\t' '$1 == "rechazo" {print "- " $3}')
+echo "workers lanzados corriendo: $(printf '%s\n' "$checks" | awk -F'\t' '$1 == "workers" {print $2}') (máximo 3)"
+if [ -n "$refusals" ]; then
+  if [ "$forzado" -eq 0 ]; then
+    code=$(printf '%s\n' "$checks" | awk -F'\t' '$1 == "rechazo" {print $2; exit}')
+    die "$code" "no se lanza; no se creó ni envió nada:
+$refusals
+Sólo con el OK del humano: --forzar \"<motivo>\" (queda comentado en el issue)."
+  fi
+  printf 'Lanzamiento forzado con el OK del humano: %s\n\nNegativas omitidas:\n%s\n' \
+    "$forzar" "$refusals" | gh issue comment "$issue" -R "$slug" --body-file - >/dev/null ||
+    die 5 "falló gh issue comment $issue; no se lanzó nada"
+  echo "lanzamiento forzado ($forzar):"; echo "$refusals"
+fi
 
 path=$(worktree_path)
 if [ -z "$path" ]; then
@@ -177,6 +317,11 @@ while :; do
   IFS=$'\t' read -r _ state < <(terminal_state "$path")
   if [ "$state" = pi ]; then
     echo "pi arrancó en $handle ($path)"
+    register_worker "${path%/}"
+    if [ -n "$item" ]; then
+      if move_en_curso "$item"; then echo "ítem $item movido a Etapa = En curso"
+      else echo "lanzar-worker: aviso: no se pudo mover $item a En curso; el orquestador lo mueve a mano" >&2; fi
+    fi
     exit 0
   fi
   if [ "$(date +%s)" -ge "$deadline" ]; then

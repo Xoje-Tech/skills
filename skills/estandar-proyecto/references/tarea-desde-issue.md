@@ -1,12 +1,12 @@
 # Tarea desde un issue
 
 Cómo un agente lleva trabajo de producto (una funcionalidad, un formulario, una escritura de
-datos) desde el issue hasta el PR que lo cierra. Mantenimiento (CI, dependencias, docs) no
-necesita issue.
+datos) desde el issue hasta el PR que lo cierra. Sin issue no hay trabajo, también de mantenimiento
+(CI, dependencias, docs).
 
 ## Reglas
 
-- **Sin issue no hay trabajo de producto.** Si el pedido no coincide con un issue abierto, parar
+- **Sin issue no hay trabajo.** Si el pedido no coincide con un issue abierto, parar
   y proponer uno (título, contexto, criterios de aceptación). Crearlo o comentarlo publica:
   sólo con aprobación del usuario. Push y apertura del PR también son del humano, salvo cuando
   la tarea la lanzó la skill [tarea en worktree](../../tarea-en-worktree/SKILL.md) con el

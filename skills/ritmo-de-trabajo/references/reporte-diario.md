@@ -20,7 +20,7 @@ Se presenta en el chat y se guarda en `<RITMO_VAULT>/machine/agent-logs/daily/<Y
 - De producto (`duda-producto`) para la sesión de definir: <repo>#<issue> <pregunta>
 
 ## Lanzamientos forzados
-- <repo>#<issue> — <motivo del --forzar> (o "ninguno")
+- <repo>#<issue> <título> — <motivo del --forzar> (o "ninguno")
 
 ## Plan de mañana
 | Issue | Nivel de merge | Estimación |

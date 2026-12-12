@@ -1,0 +1,15 @@
+{
+  "number": 42,
+  "projectItems": [
+    {
+      "status": {
+        "optionId": "opt020",
+        "name": "Todo"
+      },
+      "title": "Trabajo"
+    }
+  ],
+  "state": "OPEN",
+  "title": "feat: demo",
+  "url": "https://github.com/acme/app/issues/42"
+}
