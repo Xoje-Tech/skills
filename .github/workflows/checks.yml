@@ -30,6 +30,10 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.12.23"
+      # node runs the tarea-en-worktree guard extension (TypeScript) in its tests.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
       - name: Links
         run: python3 scripts/check_links.py
       - name: Vendored skills
