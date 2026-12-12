@@ -236,8 +236,8 @@ El worker es siempre pi.
    `~/.pi/agent/extensions/`, bloquea en el worker y en sus subagentes `git worktree add`,
    `git clone`, el estrés de CPU (`yes`, `stress`), `uv sync`, `npm ci` o `pip install`
    fuera del entorno del worktree y todo `rm` de una ruta absoluta fuera del worktree o de
-   su `TMPDIR`; el motivo del bloqueo dice qué hacer. No es un sandbox (un `python3 -c` o un
-   script pueden borrar igual): valen las reglas del `AGENTS.md` del repo y estas:
+   su `TMPDIR`; el motivo del bloqueo dice qué hacer. No es un sandbox (un `python3 -c`, un
+   script o los huecos conocidos de la cabecera de la extensión pueden borrar igual): valen las reglas del `AGENTS.md` del repo y estas:
    - Temporales con `mktemp -d` (o `tmp_path` en pytest), sin borrarlos; antes de un `rm` con
      variables, comprobar que no estén vacías (`rm -r -- "${dir:?}/x"`).
    - Otro repo se lee por su ruta, sin clonarlo ni pasar `repository_root` a un subagente.

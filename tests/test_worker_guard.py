@@ -234,6 +234,19 @@ class EntryPointsTest(GuardCase):
         self.assertIn("error interno del guard", out["reason"])
 
 
+class RealVenvTest(GuardCase):
+    def test_real_venv_python_pip_is_allowed(self) -> None:
+        import sys
+        bindir = self.wt / ".venv" / "bin"
+        bindir.mkdir(parents=True)
+        (bindir / "python").symlink_to(sys.executable)  # as python -m venv / uv venv create it
+        (bindir / "pip").symlink_to(sys.executable)
+        self.addCleanup(shutil.rmtree, self.wt / ".venv")
+        for command in (".venv/bin/python -m pip install -e .", ".venv/bin/pip install -r requirements.txt"):
+            with self.subTest(command=command):
+                self.assert_allowed(command)
+
+
 class NotCoveredTest(GuardCase):
     """The guard reads shell commands only; deletes from inside an interpreter pass."""
 

@@ -24,7 +24,14 @@
 // command, brace and tilde expansion, $(...), <(...) and redirections.
 // It is not a sandbox and does not cover: an interpreter (python3 -c, node -e), a script
 // file (bash x.sh, source x.sh), runners it does not list, or other ways to destroy data
-// (mv, rsync --delete, truncate, > file). An error inside the guard blocks.
+// (mv, rsync --delete, truncate, > file). Known gaps found in independent verification
+// (Xoje-Tech/skills#44), not closed on purpose: an unquoted variable or a glob as the
+// command name ($x, /bin/r?), git's dashed binaries (git-worktree), `&>`/`>|` and failed
+// cd confusing the tracked cwd, shells reading /dev/stdin, /dev/fd/0 or <(...) as their
+// script, $(...) and function bodies judged with the cwd before a later cd, trap bodies,
+// backslash-newline continuations, symlink/.. paths and links made in the same command,
+// git --attr-source and aliases written to a config file, VIRTUAL_ENV, PIP_CONFIG_FILE,
+// npm options with values before the subcommand. An error inside the guard blocks.
 import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
@@ -430,7 +437,8 @@ function base(word: string): string { return word.slice(word.lastIndexOf("/") + 
 
 function pipInstall(cmdWord: Word, st: State, ctx: Ctx, flags: Map<string, Word>): void {
 	const exe = cmdWord.includes("/") ? absolute(cmdWord, st, ctx) : null; // cmdWord is raw
-	if (exe === null || !inWorktree(exe, ctx)) deny("pip install fuera del entorno del worktree: usá el de la .venv del worktree (.venv/bin/pip, uv pip install o uv add)");
+	// A venv's bin/python is a symlink to the base interpreter: judge the link, not its target.
+	if (exe === null || !under(exe, ctx.worktree, true, false)) deny("pip install fuera del entorno del worktree: usá el de la .venv del worktree (.venv/bin/pip, uv pip install o uv add)");
 	if (flags.has("--user") || truthy(envVar("PIP_USER", st))) deny("pip install --user (o PIP_USER) instala fuera del worktree");
 	for (const [k, v] of flags) {
 		if (/^-t./.test(k) && !inWorktree(absFrom(k.slice(2), st), ctx)) deny("pip install -t apunta fuera del worktree");
