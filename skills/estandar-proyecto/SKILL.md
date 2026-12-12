@@ -27,6 +27,7 @@ proyecto en un ADR.
 | Estructura | `AGENTS.md`, `README.md`, `docs/adr/`, backlog en issues de GitHub con formularios, fronteras entre capas comprobadas | [estructura](references/estructura.md) |
 | Calidad | Un comando `verify` que es exactamente lo que corre CI; hook de pre-commit versionado; escaneo de secretos; cobertura con umbral medido | [calidad y CI](references/calidad-ci.md) |
 | Skills y MCP | Skills por tarea fijadas a commit, fuente propia separada de lo desplegado, chequeo de drift, plantillas de actualización automática copiadas de `gestionar-skills-apm`, MCP con permisos mínimos documentados | [skills y MCP](references/skills-mcp.md) |
+| Rama por defecto | `main` como rama por defecto en GitHub (`gh repo view --json defaultBranchRef`) | Regla "Rama por defecto `main`" abajo |
 | Entrega | Trabajo desde un issue, Conventional Commits, ramas cortas, PR con plantilla, evidencia y `Closes #n`, nada de push ni merge sin decisión humana; SemVer y `CHANGELOG.md` con release-please (workflow fijado a SHA, `release-please-config.json`, `.release-please-manifest.json`) | [entrega](references/entrega.md), [releases](references/releases.md), [tarea desde issue](references/tarea-desde-issue.md), [tarea en worktree](../tarea-en-worktree/SKILL.md) (Orca) |
 
 ## Reglas que no se negocian
@@ -39,6 +40,11 @@ proyecto en un ADR.
   es un fallo real: se saca del commit y se rota la credencial.
 - **Toda dependencia de terceros fijada.** Acciones de CI y skills de terceros a un SHA;
   paquetes con lockfile commiteado.
+- **Rama por defecto `main`.** La rama por defecto de GitHub es `main` en todos los repos,
+  también en los que trabajan con `develop`/`main`. La herramienta de releases fija
+  `target-branch: main` de forma explícita y los PRs de trabajo pasan siempre `--base`
+  (`gh pr create --base develop` en esos repos). Pendiente: evaluar trunk-based (sin
+  `develop`) en una sesión de definir.
 - **Decisión con consecuencias ⇒ ADR.** Elegir stack, base de datos, autenticación o forma de
   desplegar sin ADR deja al siguiente agente adivinando.
 - **Las reglas duras del proyecto viven en `AGENTS.md`** y cada una apunta a la comprobación

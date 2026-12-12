@@ -33,6 +33,12 @@ El worker es siempre pi.
 - **Sin issue aprobado no hay trabajo**, tampoco de mantenimiento (CI, dependencias, docs):
   todo lanzamiento lleva su issue y `lanzar-worker` exige `--issue` sin excepción, como en
   [tarea desde issue](../estandar-proyecto/references/tarea-desde-issue.md).
+- **Cambios en aprobaciones o firmas: primero el flujo normal.** Antes de pedirle a un
+  worker que cambie cuándo vence una aprobación o qué cubre, el orquestador escribe la
+  secuencia del día a día (aprobar, avanzar de fase, rechazar y rehacer) con lo que le pasa
+  a cada aprobación en cada paso, se la explica al owner con un ejemplo y recién entonces
+  escribe el traspaso. Ejemplo: atar la aprobación a `video.yaml` la vencería en cada avance
+  de fase, porque avanzar reescribe ese archivo.
 - **Aprobación humana para crear el issue.** Lanzar no pide otra: lo habilita la Definition
   of Ready (`Etapa = Listo` en el tablero), y forzar un issue no listo pide el OK explícito
   del humano.

@@ -54,6 +54,16 @@ Una duda nunca deja a un worker esperando al humano:
   de ella y la deja como pregunta en el PR. La sesión de definir las lista
   (`gh issue list --label duda-producto`) y el humano las responde.
 
+## Cómo preguntarle al owner
+
+- Una decisión por mensaje, con las opciones y la recomendación.
+- Nada que el owner no pidió: ni planes ni propuestas extra.
+- Lenguaje simple y un ejemplo concreto antes de cualquier término técnico ("si apruebas
+  el guion y después cambias de fase, la aprobación se pierde", no "el hash invalida el
+  binding").
+- Si el owner dice "para" o "explicame", dejar lo que se estaba haciendo y explicar,
+  sin preguntar nada en ese mensaje.
+
 ## Merge por riesgo
 
 | Nivel | Qué cambia | Quién mergea |
@@ -89,3 +99,4 @@ Terminado significa, cada punto hecho o bloqueado con motivo:
 - Cada duda está decidida y anotada (técnica) o etiquetada `duda-producto` (producto).
 - Cada merge del orquestador es de nivel bajo y figura en el reporte diario.
 - El reporte diario está en el chat y en el vault.
+- Cada pregunta al owner fue una sola decisión, en lenguaje simple y con ejemplo.
