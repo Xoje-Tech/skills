@@ -29,6 +29,13 @@ no los repite, le pregunta `ritmo --bloque` (ver
 desarrollo ni de noche. La ventana de 5 horas de uso del modelo empieza con el primer
 lanzamiento; el chat de la sesión de definir gasta el mismo presupuesto.
 
+`ritmo` también imprime cuánto de esa ventana se usó (`Cupo IA: 62% de la ventana de 5 h (se
+renueva 16:10)`; `--cupo` sólo el número o `desconocido`). Lo lee del archivo que escribe la
+extensión [cupo-ia](extensions/cupo-ia.ts), que el dueño instala en
+`~/.pi/agent/extensions/cupo-ia.ts`: copia el dato que Claude manda en cada respuesta, el
+mismo que muestra la barra de Gentle Shell. Sin dato de los últimos 10 minutos dice
+`sin dato reciente`.
+
 ## Definition of Ready
 
 Ningún issue se lanza sin estar **listo**: el ítem del tablero "Trabajo" tiene
@@ -38,7 +45,8 @@ marcarlo, recorrer la [checklist de Ready](references/checklist-ready.md) punto 
 tablero y sus comandos: [tablero Trabajo](references/tablero-trabajo.md).
 
 `lanzar-worker` rechaza (sin crear ni enviar nada) un issue que no esté listo, un lanzamiento
-fuera del bloque de desarrollo, una cola de 5 o más PRs y un cuarto worker. Sólo se fuerza con
+fuera del bloque de desarrollo, una cola de 5 o más PRs, un cuarto worker y un cupo de IA al
+80% o más (`ritmo --cupo`; si es desconocido sólo avisa). Sólo se fuerza con
 el OK explícito del humano, con `--forzar "<motivo>"`, que deja el motivo como comentario en
 el issue. Todo lanzamiento, también el de mantenimiento, va con su issue: sin `--issue` no se
 lanza, ni forzado.
