@@ -949,6 +949,15 @@ class RetroRulesTest(unittest.TestCase):
         self.assertIn('"para" o "explicame"', text)
         self.assertIn("sin preguntar nada", text)
 
+    def test_security_issues_need_a_list_of_attacks_to_be_ready(self) -> None:
+        text = self.flat(self.SKILLS / "ritmo-de-trabajo" / "references" / "checklist-ready.md")
+        self.assertIn("**Lista de ataques** cuando toca seguridad", text)
+        self.assertIn("escrita como casos de test en el issue", text)
+        self.assertIn("los convierte en tests antes de programar", text)
+        self.assertIn("lo que la lista no cubrió", text)
+        self.assertIn("es un enlace simbólico", text)
+        self.assertIn("nombre Unicode parecido", text)
+
 
 if __name__ == "__main__":
     unittest.main()
