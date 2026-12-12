@@ -12,6 +12,7 @@ Run: python3 -m unittest discover -s tests
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -241,6 +242,122 @@ class NotCoveredTest(GuardCase):
 
     def test_node_e_delete_is_not_covered(self) -> None:
         self.assert_allowed("node -e \"require('fs').rmSync('/x', {recursive: true})\"")
+
+    def test_shell_script_file_is_not_covered(self) -> None:
+        self.assert_allowed("bash scripts/cleanup.sh")
+
+
+class ShellSyntaxBypassTest(GuardCase):
+    """Bypasses found in independent verification (risk item 2); each must block."""
+
+    def test_compound_statements(self) -> None:
+        for command in ("for d in /x; do rm -rf $d; done", "if true; then rm -rf /x; fi",
+                        "{ rm -rf /x; }", "! rm -rf /x", "while true; do rm -rf /x; break; done",
+                        "if true; then git worktree add ../x; fi", "function f { rm -rf /x; }"):
+            with self.subTest(command=command):
+                self.assertTrue(self.decide(command)["block"], command)
+
+    def test_stdin_scripts_and_process_substitution(self) -> None:
+        for command in ("echo 'rm -rf /x' | sh", "bash <<< 'rm -rf /x'",
+                        "echo 'git worktree add ../x' | bash -s", "bash -c -- 'rm -rf /x'",
+                        "source <(echo 'git worktree add ../x')", "cat <(rm -rf /x)",
+                        "bash <<EOF\nrm -rf /x\nEOF"):
+            with self.subTest(command=command):
+                self.assertTrue(self.decide(command)["block"], command)
+
+    def test_prefixes_and_runners_with_values(self) -> None:
+        for command in ("nice -n 5 rm -rf /x", "timeout -s KILL 5 rm -rf /x", "stdbuf -o0 rm -rf /x",
+                        "watch git worktree add ../x", "env -S 'rm -rf /x'",
+                        "script -q /dev/null rm -rf /x", "doas rm -rf /x", "busybox rm -rf /x",
+                        "find . -exec git worktree add ../x \\;",
+                        "find /x -exec sh -c 'rm \"$1\"' _ {} \\;",
+                        "ls | xargs -n 1 rm", "ls | xargs -P 4 rm -rf", "xargs -a list rm",
+                        "echo add | xargs git worktree"):
+            with self.subTest(command=command):
+                self.assertTrue(self.decide(command)["block"], command)
+
+    def test_functions_and_aliases(self) -> None:
+        for command in ("f(){ rm -rf /x; }; f", "alias g=git; g worktree add ../x"):
+            with self.subTest(command=command):
+                self.assertTrue(self.decide(command)["block"], command)
+
+    def test_git_aliases_and_unresolved_args(self) -> None:
+        for command in ("git -c alias.wa='worktree add' wa ../x", "git -c alias.c=clone c x",
+                        "git config alias.wa 'worktree add'", "git config --global alias.c clone",
+                        "git $(echo clone) x", "git $'worktree' add ../x", "gh repo clone a/b"):
+            with self.subTest(command=command):
+                self.assertTrue(self.decide(command)["block"], command)
+
+    def test_find_global_options_and_shell_expansions(self) -> None:
+        for command in (f"find -P {self.other} -delete", f"find -H {self.other} -name y -delete",
+                        f"find -L {self.other} -delete",
+                        "rm -rf {/x,y}", "rm -rf {..,y}/z", "rm -rf ~root/x"):
+            with self.subTest(command=command):
+                self.assertTrue(self.decide(command)["block"], command)
+
+    def test_install_aliases_and_env(self) -> None:
+        # Installs are blocked only outside the worktree's own environment (S1): the npm
+        # aliases run from another directory; inside the worktree they pass like npm ci.
+        for command in (f"cd {self.other} && npm ic", f"cd {self.other} && npm clean-install",
+                        f"cd {self.other} && npm install-clean", "python3 -mpip install x",
+                        "uv pip install --target /x x", "uv pip install --prefix /x x",
+                        "PIP_TARGET=/x .venv/bin/pip install x", "PIP_USER=1 .venv/bin/pip install x",
+                        "UV_PROJECT=/x uv sync", "UV_PROJECT_ENVIRONMENT=/x uv sync",
+                        "npm_config_prefix=/x npm ci"):
+            with self.subTest(command=command):
+                self.assertTrue(self.decide(command)["block"], command)
+
+    def test_rm_through_symlink_dir_is_blocked(self) -> None:
+        lnk = self.wt / "lnk"
+        if not lnk.is_symlink():
+            os.symlink(self.other, lnk)
+        for command in ("rm -rf lnk/", "rm -rf lnk/y", "shred lnk"):
+            with self.subTest(command=command):
+                self.assert_blocked(command, "fuera del worktree")
+
+    def test_replacement_inside_a_script_is_unresolved(self) -> None:
+        for command in ("ls | xargs -I{} sh -c 'rm -rf {}'", "find . -exec sh -c 'rm -rf {}' \\;"):
+            with self.subTest(command=command):
+                self.assert_blocked(command, "no se puede resolver")
+
+    def test_fd_duplication_does_not_hide_next_command(self) -> None:
+        self.assert_blocked("ls 2>&1; rm -rf /x", "fuera del worktree")
+
+    def test_cd_in_subshell_or_pipeline_does_not_leak(self) -> None:
+        # The real cwd stays the worktree, so ../x is its parent; a leaked cd would hide that.
+        for command in ("(cd a/b) && rm -rf ../x", "cd a/b | true; rm -rf ../x",
+                        "cd a/b & rm -rf ../x", "pushd a/b; popd; rm -rf ../x"):
+            with self.subTest(command=command):
+                self.assertTrue(self.decide(command)["block"], command)
+
+
+class ShellSyntaxLegitimateTest(GuardCase):
+    """Legitimate work that the shell-syntax handling must not block."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        # A symlink inside the worktree that points outside: removing the link is allowed.
+        os.symlink(cls.other, cls.wt / "lnk")
+
+    def test_compound_and_expansions_pass(self) -> None:
+        for command in ("for f in *.txt; do echo $f; done", "if [ -f x ]; then rm x; fi",
+                        "rm -rf $PWD/x", "rm -rf $(pwd)/x",
+                        'rm -rf "$(git rev-parse --show-toplevel)/build"',
+                        "find src -name '*.pyc' -delete", "cat file | xargs grep foo",
+                        "git status 2>&1 | head", "cat <<'EOF' > notes.txt\nrm -rf /x\nyes\nEOF"):
+            with self.subTest(command=command):
+                self.assert_allowed(command)
+
+    def test_npm_ci_aliases_inside_pass(self) -> None:
+        for command in ("npm ci", "npm ic", "npm clean-install"):
+            with self.subTest(command=command):
+                self.assert_allowed(command)
+
+    def test_removing_a_symlink_inside_passes(self) -> None:
+        for command in ("rm lnk", "unlink lnk", "rm -f lnk"):
+            with self.subTest(command=command):
+                self.assert_allowed(command)
 
 
 if __name__ == "__main__":
