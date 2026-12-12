@@ -78,11 +78,15 @@ El worker es siempre pi.
    ```
 
    Antes de crear nada hace la **prueba de guardrails**: lee el archivo de pin que indica
-   `WORKER_GUARDRAILS_PIN` (o `--guardrails-pin`), una línea `<sha256>  <ruta de la config>`
-   que el dueño guarda fuera de todo repo. La config de guardrails de pi tiene que existir,
-   no ser escribible por grupo ni otros y coincidir con ese sha256; el pin tampoco puede ser
+   `WORKER_GUARDRAILS_PIN` (o `--guardrails-pin`), que el dueño guarda fuera de todo repo,
+   con una línea `<sha256>  <ruta>` por archivo fijado: la config de guardrails de pi y la
+   extensión guard instalada en `~/.pi/agent/extensions/orca-worker-rules.ts` (copia de
+   [extensions/orca-worker-rules.ts](extensions/orca-worker-rules.ts); con
+   `PI_CODING_AGENT_DIR`, bajo esa carpeta). Cada archivo tiene que existir, no ser
+   escribible por grupo ni otros y coincidir con su sha256; el pin tampoco puede ser
    escribible por grupo ni otros. Si algo falla sale con 6 sin crear ni enviar nada. La
-   ruta de la config nunca va en el comando: sólo la conoce el pin.
+   ruta de la config nunca va en el comando: sólo la conoce el pin. Tras actualizar la
+   extensión, el dueño la copia y regenera su línea con `shasum -a 256`.
 
    Con un worktree nuevo hace `git fetch origin` y lo crea desde `--base <ref>` (por defecto
    `origin/develop` si existe, si no la rama por defecto del remoto) con
@@ -94,7 +98,10 @@ El worker es siempre pi.
    reporte en el paso 6.
 
    Crea el worktree (o usa el que ya tiene esa rama), espera a que termine el setup y el
-   shell quede quieto, manda una sola línea (`pi @<archivo>`) y comprueba que pi arrancó
+   shell quede quieto, manda una sola línea (`env TMPDIR=… PYTHONDONTWRITEBYTECODE=1
+   UV_NO_SYNC=1 pi @<archivo>`: cada worker tiene su `TMPDIR` en
+   `~/.cache/orca-workers/<name>/tmp`, o bajo `WORKER_TMP_ROOT`, fuera del repo, y `uv run`
+   no sincroniza solo) y comprueba que pi arrancó
    (el título de la terminal pasa a `π`). Nunca escribe nada en el shell antes de pi: un
    texto suelto en un shell que todavía corre el setup se ejecuta como comando. Sale con 0
    si pi arrancó, 3 si pi ya corría (no envía nada), 4 si el shell no quedó listo o pi no
@@ -224,16 +231,16 @@ El worker es siempre pi.
    - Nunca debilitar un control, ni `--no-verify`, ni force-push (el harness lo bloquea): la
      rama se pone al día con `git merge origin/<base>`.
 4. **Entorno compartido.** El worktree es el único lugar propio; la máquina, el resto del
-   disco y los otros repos son de todos:
-   - Nunca `rm` (con o sin `-rf`) de una ruta absoluta fuera del worktree o de la carpeta
-     propia de `mktemp -d`, ni siquiera algo inofensivo como `/dev/null`. Antes de un `rm`
-     con variables, comprobar que no estén vacías (`rm -r -- "${dir:?}/x"`). Para
-     temporales, `mktemp -d` (o `tmp_path` en pytest) y no borrarlo; el harness pide
-     permiso para cada borrado y eso frena al worker.
-   - Nunca clonar otro repo ni pasar `repository_root` a un subagente: leerlo por su ruta
-     (leer no pide permiso; clonar o apuntar a otro clon sí).
-   - Nunca pruebas de estrés de CPU (`yes`, `stress`), ni `uv sync` o `npm ci` fuera del
-     setup del worktree: la máquina la comparten varios workers.
+   disco y los otros repos son de todos. La extensión
+   [orca-worker-rules](extensions/orca-worker-rules.ts), que el dueño instala en
+   `~/.pi/agent/extensions/`, bloquea en el worker y en sus subagentes `git worktree add`,
+   `git clone`, el estrés de CPU (`yes`, `stress`), `uv sync`, `npm ci` o `pip install`
+   fuera del entorno del worktree y todo `rm` de una ruta absoluta fuera del worktree o de
+   su `TMPDIR`; el motivo del bloqueo dice qué hacer. No es un sandbox (un `python3 -c` o un
+   script pueden borrar igual): valen las reglas del `AGENTS.md` del repo y estas:
+   - Temporales con `mktemp -d` (o `tmp_path` en pytest), sin borrarlos; antes de un `rm` con
+     variables, comprobar que no estén vacías (`rm -r -- "${dir:?}/x"`).
+   - Otro repo se lee por su ruta, sin clonarlo ni pasar `repository_root` a un subagente.
 5. **Parar en "listo para merge"** y reportar al orquestador: URL del PR, estado de los checks
    y criterios cubiertos y pendientes. Antes, recorrer el criterio de terminado (sección
    "Reporte") de cada skill aplicada y marcar cada punto como hecho o bloqueado con motivo.

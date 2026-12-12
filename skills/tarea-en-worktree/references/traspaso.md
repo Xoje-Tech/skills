@@ -44,13 +44,11 @@ estandar-proyecto, y el AGENTS.md del proyecto, que gana ante cualquier diferenc
    cubiertos y pendientes, y el criterio de terminado de cada skill aplicada. "Pendiente
    para otro issue" sólo si el issue o yo lo autorizamos. No mergees.
 
-Entorno compartido (la máquina la usan otros workers):
-- Nunca `rm` de una ruta absoluta fuera de este worktree o de tu propia carpeta de
-  `mktemp -d` (ni siquiera `/dev/null`), y comprobá que las variables no estén vacías antes
-  de un `rm` (`"${dir:?}"`). Temporales con `mktemp -d` o `tmp_path`, sin borrarlos.
-- Nunca clones otro repo ni pases `repository_root` a un subagente; leelo por su ruta.
-- Nunca pruebas de estrés de CPU (`yes`, `stress`) ni `uv sync`/`npm ci` fuera del setup
-  del worktree.
+Entorno compartido (la máquina la usan otros workers): la extensión orca-worker-rules
+bloquea `git worktree add`, `git clone`, `yes`/`stress`, `uv sync`/`npm ci`/`pip install`
+fuera del worktree y todo `rm` de una ruta absoluta fuera de este worktree o de tu
+`TMPDIR`. No es un sandbox: valen igual las reglas del `AGENTS.md` del repo. Temporales con
+`mktemp -d` o `tmp_path`, sin borrarlos, y `"${dir:?}"` antes de un `rm` con variables.
 
 Alcance estricto: implementá sólo lo que piden los criterios de aceptación.
 - Una mejora o funcionalidad extra que te parezca valiosa: no la implementes; proponémela
