@@ -49,8 +49,9 @@ El worker es siempre pi.
 - **Carril de dudas:** ninguna duda deja a un worker esperando al humano. La técnica la decide
   el orquestador y la anota en el issue; la de producto va como comentario en el issue con la
   etiqueta `duda-producto` y el worker sigue con el resto.
-- **PRs partidos por fase.** El plan del issue divide el trabajo en fases de unas 400 líneas
-  y cada fase es un PR; un issue que no cabe así se parte antes de lanzar el worker.
+- **Un issue, un PR.** Objetivo 100–250 líneas, techo 400
+  ([partir y definir tareas](../ritmo-de-trabajo/references/partir-tareas.md)); un issue que
+  no cabe así se parte antes de lanzar el worker.
 - **Flags de Orca comprobados, nunca adivinados:** `orca worktree create --help` y la guía de
   la versión instalada, `orca skills get orchestration` (o las skills `orca-cli` y
   `orchestration`).
