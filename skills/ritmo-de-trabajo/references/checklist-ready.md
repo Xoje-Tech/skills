@@ -9,7 +9,12 @@ Un issue pasa a `Etapa = Listo` sólo con todos los puntos hechos. Uno que no ap
 - [ ] **Escenarios acordados** cuando cambia el comportamiento, citados y mostrados con
       `escenarios-md` de [especificar con Gherkin](../../especificar-con-gherkin/SKILL.md).
 - [ ] **Diseño aprobado** cuando cambia la UI.
-- [ ] **Tamaño pequeño:** unas 400 líneas; si no cabe, se parte en issues.
+- [ ] **Tamaño pequeño:** objetivo 100–250 líneas sin tests, 8 archivos o menos, unas 2 horas
+      de una persona; techo 400 líneas en total. Si no cabe, se parte según
+      [partir y definir tareas](partir-tareas.md).
+- [ ] **Dónde tocar:** archivos y módulos de entrada, más el ADR o el documento que aplica.
+- [ ] **Cómo verificar:** los comandos exactos que lo comprueban.
+- [ ] **Tamaño estimado:** archivos y líneas esperadas, escritos en el issue.
 - [ ] **Riesgo marcado:** ítems de alto riesgo nombrados (o "ninguno") y nivel de merge.
 - [ ] **Lista de ataques** cuando toca seguridad (firmas o aprobaciones, permisos, rutas de
       archivos que se leen o escriben, datos guardados): escrita como casos de test en el

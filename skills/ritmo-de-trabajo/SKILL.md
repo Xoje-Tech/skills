@@ -41,7 +41,9 @@ mismo que muestra la barra de Gentle Shell. Sin dato de los últimos 10 minutos 
 Ningún issue se lanza sin estar **listo**: el ítem del tablero "Trabajo" tiene
 `Etapa = Listo`. El trabajo que no está listo vive como borrador en el tablero; aprobarlo en
 la sesión de definir lo convierte en issue del repo correcto con `Etapa = Listo`. Antes de
-marcarlo, recorrer la [checklist de Ready](references/checklist-ready.md) punto por punto. El
+marcarlo, recorrer la [checklist de Ready](references/checklist-ready.md) punto por punto.
+Cómo se dimensiona, se parte y se escribe cada issue, y cuándo va una épica:
+[partir y definir tareas](references/partir-tareas.md). El
 tablero y sus comandos: [tablero Trabajo](references/tablero-trabajo.md).
 
 `lanzar-worker` rechaza (sin crear ni enviar nada) un issue que no esté listo, un lanzamiento
