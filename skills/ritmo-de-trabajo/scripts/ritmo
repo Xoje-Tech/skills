@@ -1,18 +1,25 @@
 #!/usr/bin/env python3
-"""Print the current block of the working day and the next one (Europe/Madrid).
+"""Print the current block of the working day, the next one (Europe/Madrid) and how much
+of the Claude 5-hour usage window is spent.
 
-Usage: ritmo [--bloque]
+Usage: ritmo [--bloque | --cupo]
   --bloque  print only the key of the current block (daily, merge, desarrollo,
             definir or fuera), for scripts. lanzar-worker (skill tarea-en-worktree)
             reads it: BLOQUES below are the only block times.
+  --cupo    print only the percent of the 5-hour window used (an integer, 0 once the
+            window renewed) or "desconocido", for scripts. lanzar-worker reads it.
+Usage data: the file the pi extension extensions/cupo-ia.ts writes (CUPO_IA_FILE, default
+  ~/.cache/xoje/cupo-ia.json). Missing, unreadable or older than 10 minutes means unknown.
 Env: RITMO_AHORA=HH:MM fixes the clock only together with RITMO_TEST=1 (tests);
      otherwise it is ignored, so it cannot skip the schedule.
 Exit codes: 0 ok; 2 bad arguments or bad RITMO_AHORA.
 """
 
 import datetime
+import json
 import os
 import sys
+import time
 from zoneinfo import ZoneInfo
 
 TZ = "Europe/Madrid"
@@ -31,7 +38,41 @@ def nombre(bloque, manana=False):
     return f"{label} {inicio}–{fin}" + (" (mañana)" if manana else "")
 
 
+CUPO_FRESCO_S = 10 * 60
+
+
+def leer_cupo():
+    """Return (percent or None, reset "HH:MM" or None). Percent 0 once the window renewed."""
+    path = os.environ.get("CUPO_IA_FILE") or os.path.expanduser("~/.cache/xoje/cupo-ia.json")
+    try:
+        with open(path) as f:
+            data = json.load(f)
+        usado, renueva, actualizado = (float(data[k]) for k in ("usado", "renueva", "actualizado"))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None, None
+    ahora = time.time()
+    if ahora >= renueva:
+        return 0, None
+    if ahora - actualizado > CUPO_FRESCO_S:
+        return None, None
+    hora = datetime.datetime.fromtimestamp(renueva, ZoneInfo(TZ)).strftime("%H:%M")
+    return round(usado * 100), hora
+
+
+def linea_cupo():
+    pct, hora = leer_cupo()
+    if pct is None:
+        return "Cupo IA: sin dato reciente"
+    if hora is None:
+        return "Cupo IA: 0% (la ventana de 5 h se renovó)"
+    return f"Cupo IA: {pct}% de la ventana de 5 h (se renueva {hora})"
+
+
 def main(argv):
+    if argv == ["--cupo"]:
+        pct, _ = leer_cupo()
+        print("desconocido" if pct is None else pct)
+        return 0
     if argv not in ([], ["--bloque"]):
         print(__doc__.strip(), file=sys.stderr)
         return 2
@@ -54,7 +95,7 @@ def main(argv):
         texto, siguiente = nombre(BLOQUES[actual]), nombre(BLOQUES[actual + 1])
     else:
         texto, siguiente = nombre(BLOQUES[actual]), nombre(BLOQUES[0], manana=True)
-    print(f"Ahora ({ahora} {TZ}): {texto}\nSiguiente: {siguiente}")
+    print(f"Ahora ({ahora} {TZ}): {texto}\nSiguiente: {siguiente}\n{linea_cupo()}")
     return 0
 
 

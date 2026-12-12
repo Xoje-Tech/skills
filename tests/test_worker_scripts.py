@@ -22,6 +22,7 @@ import stat
 import subprocess
 import tempfile
 import textwrap
+import time
 import unittest
 
 SCRIPTS = pathlib.Path(__file__).resolve().parent.parent / "skills" / "tarea-en-worktree" / "scripts"
@@ -247,6 +248,7 @@ class FakeEnv:
             "WORKER_STATE_DIR": str(self.dir / "lanzar-worker-state"),
             "PI_CODING_AGENT_DIR": str(self.agent_dir),
             "WORKER_TMP_ROOT": str(self.dir / "cache"),
+            "CUPO_IA_FILE": str(self.dir / "cupo-ia.json"),
         }
         self.env.pop("WORKER_RITMO", None)
         self.ritmo = bindir / "fake-ritmo"
@@ -291,6 +293,12 @@ class FakeEnv:
 
     def sends(self) -> list[str]:
         return [c[c.index("--text") + 1] for c in self.calls() if c[:2] == ["terminal", "send"]]
+
+    def write_cupo(self, usado: float) -> None:
+        """Write the usage file the cupo-ia extension keeps (fresh, window not renewed)."""
+        now = time.time()
+        pathlib.Path(self.env["CUPO_IA_FILE"]).write_text(
+            json.dumps({"usado": usado, "renueva": now + 3600, "actualizado": now}))
 
     def set_state(self, **changes) -> None:
         state = json.loads((self.dir / "state.json").read_text())
@@ -645,6 +653,34 @@ class LaunchRefusalsTest(unittest.TestCase):
         calls = fake.calls()
         self.assertLess(calls.index(comments[0]),
                         next(i for i, c in enumerate(calls) if c[:2] == ["worktree", "create"]))
+
+    def test_refuses_when_usage_window_is_at_80_percent(self) -> None:
+        for usado in [0.80, 0.97]:
+            with self.subTest(usado=usado):
+                fake = self.fake()
+                fake.write_cupo(usado)
+                self.assert_refused(fake, 11, f"cupo de IA al {round(usado * 100)}%")
+
+    def test_launches_below_80_percent(self) -> None:
+        fake = self.fake()
+        fake.write_cupo(0.79)
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("cupo", result.stderr)
+
+    def test_unknown_usage_warns_and_launches(self) -> None:
+        fake = self.fake()  # no usage file
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("aviso: cupo de IA desconocido", result.stderr)
+
+    def test_forzar_overrides_the_usage_refusal(self) -> None:
+        fake = self.fake()
+        fake.write_cupo(0.9)
+        result = fake.run(LANZAR, *lanzar_args(fake), "--forzar", "urgente, lo pidió el humano")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        body = next(c for c in fake.calls() if c[:3] == ["gh", "issue", "comment"])[-1]
+        self.assertIn("cupo de IA al 90%", body)
 
     def test_forzar_needs_a_reason(self) -> None:
         fake = self.fake()
