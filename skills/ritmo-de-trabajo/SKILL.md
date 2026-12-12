@@ -7,8 +7,7 @@ description: Ciclo diario de trabajo con workers de IA - bloques horarios (daily
 
 El día se trabaja en bloques fijos y el horizonte es **día a día**: la sesión de definir
 planifica sólo el día siguiente. La semana tiene 6 días de trabajo iguales y el **jueves** es
-de descanso: ese día no hay bloques ni se lanzan workers, y la sesión de definir del miércoles
-planifica el viernes. El orquestador aplica esta skill junto con
+de descanso. El orquestador aplica esta skill junto con
 [tarea en worktree](../tarea-en-worktree/SKILL.md), que define cómo se lanza y se cuida cada
 worker.
 
