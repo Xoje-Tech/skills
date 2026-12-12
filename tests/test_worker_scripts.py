@@ -27,6 +27,7 @@ import unittest
 SCRIPTS = pathlib.Path(__file__).resolve().parent.parent / "skills" / "tarea-en-worktree" / "scripts"
 LANZAR = SCRIPTS / "lanzar-worker"
 VIGILAR = SCRIPTS / "vigilar-workers"
+EXTENSION = SCRIPTS.parent / "extensions" / "orca-worker-rules.ts"
 
 # Fake orca: answers from state.json; `terminal list` advances through `terminal_lists`
 # (sticking at the last one) and every call is appended to calls.log.
@@ -222,10 +223,13 @@ class FakeEnv:
         self.config = self.dir / "guardrails.json"
         self.config.write_text('{"push": "ask"}\n')
         self.config.chmod(0o444)
+        self.agent_dir = self.dir / "pi-agent"
+        self.extension = self.agent_dir / "extensions" / "orca-worker-rules.ts"
+        self.extension.parent.mkdir(parents=True)
+        self.extension.write_bytes(EXTENSION.read_bytes())
+        self.extension.chmod(0o444)
         self.pin = self.dir / "guardrails.sha256"
-        digest = hashlib.sha256(self.config.read_bytes()).hexdigest()
-        self.pin.write_text(f"{digest}  {self.config}\n")
-        self.pin.chmod(0o444)
+        self.write_pin()
         self.env = {
             **os.environ,
             "PATH": f"{bindir}:{os.environ['PATH']}",
@@ -241,9 +245,27 @@ class FakeEnv:
             "RITMO_AHORA": "10:00",
             "RITMO_TEST": "1",
             "WORKER_STATE_DIR": str(self.dir / "lanzar-worker-state"),
+            "PI_CODING_AGENT_DIR": str(self.agent_dir),
+            "WORKER_TMP_ROOT": str(self.dir / "cache"),
         }
         self.env.pop("WORKER_RITMO", None)
         self.ritmo = bindir / "fake-ritmo"
+
+    def write_pin(self, *, extension: bool = True) -> None:
+        if self.pin.exists():
+            self.pin.chmod(0o644)
+        lines = [f"{hashlib.sha256(self.config.read_bytes()).hexdigest()}  {self.config}"]
+        if extension:
+            lines.append(f"{hashlib.sha256(self.extension.read_bytes()).hexdigest()}  {self.extension}")
+        self.pin.write_text("".join(line + "\n" for line in lines))
+        self.pin.chmod(0o444)
+
+    def worker_tmp(self, name: str = "42-demo") -> pathlib.Path:
+        return self.dir / "cache" / name / "tmp"
+
+    def pi_line(self, name: str = "42-demo") -> str:
+        return (f"env TMPDIR={self.worker_tmp(name)} PYTHONDONTWRITEBYTECODE=1 UV_NO_SYNC=1 "
+                f"pi @{self.handoff}")
 
     def register(self, *paths: str) -> None:
         """Write lanzar-worker's registry of launched worktrees."""
@@ -295,7 +317,7 @@ class LanzarWorkerTest(unittest.TestCase):
         creates = [c for c in fake.calls() if c[:2] == ["worktree", "create"]]
         self.assertEqual(len(creates), 1)
         self.assertIn("--issue", creates[0])
-        self.assertEqual(fake.sends(), [f"pi @{fake.handoff}"])
+        self.assertEqual(fake.sends(), [fake.pi_line()])
         self.assertIn("pi arrancó", result.stdout)
         # Nothing was sent while the setup terminal was busy.
         calls = fake.calls()
@@ -313,7 +335,7 @@ class LanzarWorkerTest(unittest.TestCase):
         result = fake.run(LANZAR, *lanzar_args(fake))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse([c for c in fake.calls() if c[:2] == ["worktree", "create"]])
-        self.assertEqual(fake.sends(), [f"pi @{fake.handoff}"])
+        self.assertEqual(fake.sends(), [fake.pi_line()])
 
     def test_fails_without_sending_when_pi_already_runs(self) -> None:
         fake = FakeEnv(self, {
@@ -336,7 +358,7 @@ class LanzarWorkerTest(unittest.TestCase):
         self.assertEqual(result.returncode, 4)
         self.assertIn("pi no arrancó", result.stderr)
         self.assertIn("Unknown command", result.stderr)
-        self.assertEqual(fake.sends(), [f"pi @{fake.handoff}"])
+        self.assertEqual(fake.sends(), [fake.pi_line()])
 
     def test_fails_when_shell_never_gets_ready(self) -> None:
         fake = FakeEnv(self, {
@@ -573,7 +595,7 @@ class LaunchRefusalsTest(unittest.TestCase):
         self.assertIn("pi arrancó", result.stdout)
         self.assertIn("aviso: no se pudo mover PVTI_acmeItem42 a En curso", result.stderr)
         self.assertIn("a mano", result.stderr)
-        self.assertEqual(fake.sends(), [f"pi @{fake.handoff}"])
+        self.assertEqual(fake.sends(), [fake.pi_line()])
 
     def test_block_comes_from_the_ritmo_script(self) -> None:
         fake = self.fake()
@@ -718,11 +740,67 @@ class GuardrailsTest(unittest.TestCase):
         fake.config.chmod(0o444)
         self.assert_blocked(fake, "no coincide con el sha256")
 
+    def test_launch_stops_when_extension_is_not_pinned(self) -> None:
+        fake = self.fake()
+        fake.write_pin(extension=False)
+        self.assert_blocked(fake, "falta en el pin la extensión orca-worker-rules")
+
+    def test_check_stops_when_extension_is_not_installed(self) -> None:
+        fake = self.fake()
+        fake.extension.chmod(0o644)
+        fake.extension.unlink()
+        result = fake.run(LANZAR, "--check-guardrails")
+        self.assertEqual(result.returncode, 6, result.stderr)
+        self.assertIn("no existe la extensión orca-worker-rules", result.stderr)
+        self.assertNotIn("guardrails ok", result.stdout)
+
+    def test_launch_stops_when_extension_was_changed(self) -> None:
+        fake = self.fake()
+        fake.extension.chmod(0o644)
+        fake.extension.write_text("export default function () {}\n")
+        fake.extension.chmod(0o444)
+        self.assert_blocked(fake, "la extensión orca-worker-rules no coincide con el sha256")
+
+    def test_launch_stops_when_extension_is_group_writable(self) -> None:
+        fake = self.fake()
+        fake.extension.chmod(0o664)
+        self.assert_blocked(fake, "escribible por grupo u otros")
+
     def test_pin_from_option_overrides_env(self) -> None:
         fake = self.fake()
         fake.env["WORKER_GUARDRAILS_PIN"] = str(fake.dir / "otro.sha256")
         result = fake.run(LANZAR, *lanzar_args(fake), "--guardrails-pin", str(fake.pin))
         self.assertEqual(result.returncode, 0, result.stderr)
+
+
+class WorkerEnvironmentTest(unittest.TestCase):
+    def fake(self) -> FakeEnv:
+        return GuardrailsTest.fake(self)  # type: ignore[arg-type]
+
+    def test_pi_starts_with_its_own_tmpdir_and_no_implicit_syncs(self) -> None:
+        fake = self.fake()
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(fake.sends(), [fake.pi_line()])
+        self.assertTrue(fake.worker_tmp().is_dir())
+        self.assertFalse(str(fake.worker_tmp()).startswith("/work/repo"))
+
+    def test_name_that_escapes_the_tmp_root_is_refused(self) -> None:
+        fake = self.fake()
+        args = lanzar_args(fake)
+        args[args.index("--name") + 1] = "../x"
+        result = fake.run(LANZAR, *args)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("--name", result.stderr)
+        self.assertEqual(fake.sends(), [])
+
+    def test_tmp_root_with_shell_characters_is_refused(self) -> None:
+        fake = self.fake()
+        fake.env["WORKER_TMP_ROOT"] = str(fake.dir / "a b")
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("WORKER_TMP_ROOT", result.stderr)
+        self.assertEqual(fake.sends(), [])
 
 
 class VigilarWorkersTest(unittest.TestCase):

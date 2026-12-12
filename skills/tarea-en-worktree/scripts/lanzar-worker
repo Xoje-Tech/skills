@@ -2,8 +2,12 @@
 # Launch a pi worker in an Orca worktree, safely.
 #
 # Creates the worktree (or reuses the one on --branch), waits until its setup ends and
-# its shell is idle, sends exactly one line (`pi @<handoff>`) and checks that pi started.
-# It never types anything into the shell before pi.
+# its shell is idle, sends exactly one line and checks that pi started. The line is
+#   env TMPDIR=<tmp root>/<name>/tmp PYTHONDONTWRITEBYTECODE=1 UV_NO_SYNC=1 pi @<handoff>
+# so each worker has its own TMPDIR outside the repo (tmp root: WORKER_TMP_ROOT, default
+# ~/.cache/orca-workers; created if missing, never removed), writes no bytecode, and
+# `uv run` never syncs implicitly (UV_NO_SYNC is `uv run --no-sync`; `uv sync` in the
+# worktree still works). It never types anything into the shell before pi.
 #
 # Usage:
 #   lanzar-worker --repo <path> --name <name> --branch <branch> --handoff <file> --issue <n>
@@ -16,9 +20,12 @@
 # --base: ref the new worktree starts from, after `git fetch origin` (default
 #   origin/develop when it exists, else the remote default branch).
 # Guardrails proof: before launching (and alone with --check-guardrails, to run when the
-#   worker ends) it reads the pin file, one line `<sha256>  <config path>`, kept by the
-#   owner outside every repo. The config must exist, not be writable by group/others and
-#   match the sha256; the pin file must not be writable by group/others either.
+#   worker ends) it reads the pin file, kept by the owner outside every repo, one line
+#   `<sha256>  <path>` per pinned file: the guardrails config and the guard extension
+#   installed at ${PI_CODING_AGENT_DIR:-~/.pi/agent}/extensions/orca-worker-rules.ts (copy
+#   of extensions/orca-worker-rules.ts in this skill). Each file must exist, not be
+#   writable by group/others and match its sha256; the pin file must not be writable by
+#   group/others either.
 # Rhythm checks (skill ritmo-de-trabajo), after the guardrails proof and before anything
 #   is fetched, created or sent: the issue is open and its item in the project has
 #   Etapa = Listo; `ritmo --bloque` says desarrollo; fewer than 5 open non-draft PRs by
@@ -40,7 +47,7 @@
 # 5 orca, git or gh failed; 6 guardrails proof failed; 7 issue not ready; 8 outside the
 # development block; 9 review queue full; 10 already 3 workers. 6-10 create or send nothing.
 #
-# Env: WORKER_POLL (seconds between polls, default 1), WORKER_GUARDRAILS_PIN,
+# Env: WORKER_POLL (seconds between polls, default 1), WORKER_GUARDRAILS_PIN, WORKER_TMP_ROOT,
 # WORKER_PROJECT_OWNER, WORKER_PROJECT_NUMBER, WORKER_QUEUE_REPOS, WORKER_RITMO (same as
 # the options), WORKER_STATE_DIR, RITMO_AHORA and RITMO_TEST (passed to ritmo, which reads the clock
 # from RITMO_AHORA only with RITMO_TEST=1).
@@ -78,7 +85,8 @@ done
 # Guardrails proof. Prints why it failed; never names the config in the command line.
 check_guardrails() {
   [ -n "$pin" ] || die 6 "falta el archivo de pin de guardrails (--guardrails-pin o WORKER_GUARDRAILS_PIN)"
-  python3 - "$pin" <<'PY' || die 6 "prueba de guardrails fallida; no se lanzó nada"
+  local extension=${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/extensions/orca-worker-rules.ts
+  python3 - "$pin" "$extension" <<'PY' || die 6 "prueba de guardrails fallida; no se lanzó nada"
 import hashlib, os, stat, sys
 def bad(msg):
     print("lanzar-worker: " + msg, file=sys.stderr); sys.exit(1)
@@ -89,20 +97,30 @@ def not_shared_writable(path, what):
         bad(f"no existe {what}: {path}")
     if mode & (stat.S_IWGRP | stat.S_IWOTH):
         bad(f"{what} es escribible por grupo u otros: {path}")
-pin = sys.argv[1]
+pin, extension = sys.argv[1], os.path.realpath(sys.argv[2])
 not_shared_writable(pin, "el archivo de pin")
 try:
-    digest, _, config = open(pin).read().strip().partition(" ")
+    lines = [l for l in open(pin).read().splitlines() if l.strip()]
 except OSError:
     bad(f"no se puede leer el archivo de pin: {pin}")
-config = os.path.expanduser(config.strip())
-if len(digest) != 64 or not config:
-    bad(f"el archivo de pin no tiene la forma '<sha256>  <ruta>': {pin}")
-not_shared_writable(config, "la config de guardrails")
-with open(config, "rb") as f:
-    actual = hashlib.sha256(f.read()).hexdigest()
-if actual != digest.lower():
-    bad(f"la config de guardrails no coincide con el sha256 fijado: {config}")
+entries = []
+for line in lines:
+    digest, _, path = line.strip().partition(" ")
+    path = os.path.expanduser(path.strip())
+    if len(digest) != 64 or not path:
+        bad(f"el archivo de pin no tiene la forma '<sha256>  <ruta>' por línea: {pin}")
+    entries.append((digest.lower(), path))
+is_ext = lambda path: os.path.realpath(path) == extension
+if not any(not is_ext(path) for _, path in entries):
+    bad(f"falta en el pin la config de guardrails: {pin}")
+if not any(is_ext(path) for _, path in entries):
+    bad(f"falta en el pin la extensión orca-worker-rules ({sys.argv[2]}): {pin}")
+for digest, path in entries:
+    what = "la extensión orca-worker-rules" if is_ext(path) else "la config de guardrails"
+    not_shared_writable(path, what)
+    with open(path, "rb") as f:
+        if hashlib.sha256(f.read()).hexdigest() != digest:
+            bad(f"{what} no coincide con el sha256 fijado: {path}")
 PY
   echo "guardrails ok"
 }
@@ -117,6 +135,12 @@ ritmo=${ritmo:-$(dirname "$0")/../../ritmo-de-trabajo/scripts/ritmo}
 case "$handoff" in /*) ;; *) handoff="$PWD/$handoff" ;; esac
 case "$handoff" in *[[:space:]\$\'\"\(\)\;\&\|\<\>\`]*)
   die 2 "la ruta del traspaso tiene caracteres que el shell interpreta: $handoff" ;;
+esac
+case "$name" in */*|.|..|"") die 2 "--name no puede tener '/' ni ser '.' o '..': $name" ;; esac
+worker_tmp=${WORKER_TMP_ROOT:-$HOME/.cache/orca-workers}/$name/tmp
+case "$worker_tmp" in /*) ;; *) die 2 "WORKER_TMP_ROOT tiene que ser una ruta absoluta: $worker_tmp" ;; esac
+case "$worker_tmp" in *[[:space:]\$\'\"\(\)\;\&\|\<\>\`\*\?\[\~]*)
+  die 2 "el TMPDIR del worker tiene caracteres que el shell interpreta (WORKER_TMP_ROOT o --name): $worker_tmp" ;;
 esac
 if [ "$forzado" -eq 1 ] && [ -z "${forzar//[[:space:]]/}" ]; then
   die 2 "--forzar necesita un motivo (el OK del humano)"
@@ -310,8 +334,10 @@ while :; do
   sleep "$poll"
 done
 
-orca_json terminal send --terminal "$handle" --text "pi @$handoff" --enter >/dev/null
-echo "enviado a $handle: pi @$handoff"
+mkdir -p "$worker_tmp" || die 2 "no se pudo crear el TMPDIR del worker: $worker_tmp"
+pi_line="env TMPDIR=$worker_tmp PYTHONDONTWRITEBYTECODE=1 UV_NO_SYNC=1 pi @$handoff"
+orca_json terminal send --terminal "$handle" --text "$pi_line" --enter >/dev/null
+echo "enviado a $handle: $pi_line"
 
 while :; do
   IFS=$'\t' read -r _ state < <(terminal_state "$path")
