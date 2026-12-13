@@ -56,6 +56,19 @@ el OK explícito del humano, con `--forzar "<motivo>"`, que deja el motivo como 
 el issue. Todo lanzamiento, también el de mantenimiento, va con su issue: sin `--issue` no se
 lanza, ni forzado.
 
+## Prioridad
+
+Cada issue en `Listo` lleva `Prioridad` (Alta, Media o Baja), campo del tablero que pone el
+owner o se acuerda en la sesión de definir. Criterio: primero lo que necesita la rebanada
+actual, después lo que más desbloquea. Un issue en `Listo` sin `Prioridad` es un hueco de
+definir: el orquestador le propone una al owner y no lo lanza hasta que la tenga.
+
+Al liberarse un lugar de worker, el orquestador lanza sin preguntar el primer issue de
+`Listo` por `Prioridad` (Alta > Media > Baja; a igual prioridad, el que más desbloquea y
+después el más antiguo) que pueda empezar ya: sin dependencia abierta ni choque con el
+trabajo en curso (por ejemplo, dos issues que editan el mismo archivo). Sólo le pregunta al
+owner ante un empate real que no puede romper o cuando el issue mismo pide un OK explícito.
+
 ## Carril de dudas
 
 Una duda nunca deja a un worker esperando al humano:
@@ -109,6 +122,7 @@ Terminado significa, cada punto hecho o bloqueado con motivo:
 - El bloque actual se dijo al empezar y lo hecho le correspondía.
 - Cada lanzamiento tiene su issue, que estaba en `Listo` o tiene su `--forzar` con motivo
   en el issue.
+- Cada lanzamiento sin preguntar fue el primero de `Listo` por `Prioridad` que podía empezar.
 - Cada duda está decidida y anotada (técnica) o etiquetada `duda-producto` (producto).
 - Cada merge del orquestador es de nivel bajo y figura en el reporte diario.
 - El reporte diario está en el chat y en el vault.

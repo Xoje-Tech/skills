@@ -1,7 +1,8 @@
 # Tablero "Trabajo" (GitHub Projects)
 
 Todo el trabajo pendiente vive en un GitHub Project de usuario con el campo de selección
-única `Etapa`: **Borrador → Listo → En curso → En revisión → Hecho**. El dueño y el número
+única `Etapa`: **Borrador → Listo → En curso → En revisión → Hecho**, y el de selección única
+`Prioridad`: **Alta, Media, Baja** ([orden de lanzamiento](../SKILL.md#prioridad)). El dueño y el número
 del proyecto son configuración: `WORKER_PROJECT_OWNER` y `WORKER_PROJECT_NUMBER` (o
 `--project-owner` y `--project-number` en `lanzar-worker`). Los comandos necesitan el scope
 `project` del token (`gh auth refresh -s project`).
@@ -18,7 +19,7 @@ del proyecto son configuración: `WORKER_PROJECT_OWNER` y `WORKER_PROJECT_NUMBER
 
 ```bash
 P="<número> --owner <dueño>"
-gh project item-list $P --format json --limit 500     # ítems; la etapa va en .etapa
+gh project item-list $P --format json --limit 500     # ítems; la etapa va en .etapa y la prioridad en .prioridad
 gh project item-create $P --title "<título>" --body "<cuerpo>"   # borrador
 gh project field-list $P --format json                # id del campo Etapa y de cada opción
 gh project view $P --format json                      # id del proyecto (.id)
