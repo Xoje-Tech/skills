@@ -29,9 +29,13 @@
 # Rhythm checks (skill ritmo-de-trabajo), after the guardrails proof and before anything
 #   is fetched, created or sent: the issue is open and its item in the project has
 #   Etapa = Listo; `ritmo --bloque` says desarrollo; fewer than 5 open non-draft PRs by
-#   non-bot authors in the queue repos (default: the launch repo); fewer than 3 workers
-#   launched by this script still running pi; the Claude 5-hour usage window, per
-#   `ritmo --cupo`, below 80% (unknown only warns). --forzar <motivo> (only with the owner's OK)
+#   non-bot authors in the queue repos (default: the launch repo); fewer workers launched
+#   by this script still running pi than the AI quota allows; the Claude 5-hour usage
+#   window not at 95% or more with more than 30 minutes to its reset. Quota rule, from
+#   `ritmo --cupo-detalle` (<pct> <minutes to reset>): elapsed = 300 - minutes; projected
+#   use at the reset = pct * 300 / elapsed (pct if elapsed is 0); 3 workers if projected
+#   <= 100, else max(1, floor(3 * (100 - pct) / (projected - pct))); unknown only warns
+#   and allows 3. --forzar <motivo> (only with the owner's OK)
 #   launches anyway and comments the reason and the overridden refusals on the issue.
 #   When pi starts, the worktree goes to the registry and the item moves to
 #   Etapa = En curso (if that fails it only warns; move it by hand).
@@ -46,7 +50,8 @@
 # Exit codes: 0 pi started (or guardrails ok); 2 bad arguments or configuration; 3 pi
 # already runs there (nothing sent); 4 timeout (shell never idle, or pi did not start);
 # 5 orca, git or gh failed; 6 guardrails proof failed; 7 issue not ready; 8 outside the
-# development block; 9 review queue full; 10 already 3 workers; 11 AI usage at 80% or more.
+# development block; 9 review queue full; 10 as many workers running as the quota allows
+# (at most 3); 11 AI usage at 95% or more with more than 30 minutes to the reset.
 # 6-11 create or send nothing.
 #
 # Env: WORKER_POLL (seconds between polls, default 1), WORKER_GUARDRAILS_PIN, WORKER_TMP_ROOT,
@@ -157,7 +162,8 @@ check_guardrails
 rhythm_checks() {
   python3 - "$slug" "$issue" "$project_owner" "$project_number" "${queue_repos:-$slug}" \
     "$ritmo" "$state_dir/workers" <<'PY'
-import json, os, subprocess, sys
+import json, math, os, subprocess, sys
+from fractions import Fraction
 slug, issue, owner, number, queue, ritmo, registry = sys.argv[1:]
 def text(*cmd):
     r = subprocess.run(cmd, capture_output=True, text=True)
@@ -185,14 +191,32 @@ if item:
 if text(ritmo, "--bloque").strip() != "desarrollo":
     reloj = "; ".join(line for line in text(ritmo).splitlines() if line.strip())
     refuse(8, f"fuera del bloque de desarrollo ({reloj})")
-# AI usage: the percent of the Claude 5-hour window, also from ritmo (ritmo --cupo).
-# Anything but an integer (an older ritmo without --cupo included) counts as unknown.
-cupo = text(ritmo, "--cupo").strip()
-if not cupo.isdigit():
-    print("lanzar-worker: aviso: cupo de IA desconocido (sin dato reciente); se lanza igual",
-          file=sys.stderr)
-elif int(cupo) >= 80:
-    refuse(11, f"cupo de IA al {cupo}% de la ventana de 5 h (máximo 79%)")
+# AI usage of the Claude 5-hour window, also from ritmo: "<pct> <minutes to reset>".
+# It never stops production: it lowers how many workers may run in parallel, by the pace
+# of spending until the reset. Anything else (an older ritmo without --cupo-detalle
+# included) counts as unknown and allows 3.
+detalle = subprocess.run([ritmo, "--cupo-detalle"], capture_output=True, text=True)
+cupo = detalle.stdout.split() if detalle.returncode == 0 else []
+allowed, cupo_texto = 3, None
+if len(cupo) != 2 or not all(c.isdigit() for c in cupo):
+    print("lanzar-worker: aviso: cupo de IA desconocido (sin dato reciente); se lanza igual "
+          "(máximo 3 workers)", file=sys.stderr)
+else:
+    pct, minutes = int(cupo[0]), min(int(cupo[1]), 300)
+    elapsed = 300 - minutes
+    projected = Fraction(pct * 300, elapsed) if elapsed > 0 else Fraction(pct)
+    if projected <= 100:
+        allowed = 3
+    elif projected <= pct:
+        allowed = 1
+    else:
+        allowed = max(1, min(3, math.floor(3 * (100 - pct) / (projected - pct))))
+    cupo_texto = (f"cupo de IA {pct}% (proyección {math.floor(projected + Fraction(1, 2))}% "
+                  f"a la renovación en {minutes} min)")
+    if pct >= 95 and minutes > 30:
+        allowed = 0
+        refuse(11, f"cupo de IA al {pct}% de la ventana de 5 h y faltan {minutes} min para "
+                   "renovarse (frena con 95% o más y más de 30 min)")
 repos = [r.strip() for r in queue.split(",") if r.strip()]
 open_prs = sum(1 for r in repos for pr in run("gh", "pr", "list", "-R", r, "--state", "open",
                "--json", "number,isDraft,title,url,author", "--limit", "200")
@@ -207,9 +231,14 @@ except FileNotFoundError:
 terms = run("orca", "terminal", "list", "--json")["result"]["terminals"]
 workers = sum(1 for t in terms if "π" in (t.get("title") or "") and not t.get("orphaned")
               and (t.get("worktreePath") or "").rstrip("/") in launched)
-print(f"workers\t{workers}")
-if workers >= 3:
+print(f"workers\t{workers}\t{allowed}")
+if allowed == 0:
+    pass  # refusal 11 already stops the launch
+elif cupo_texto is None and workers >= 3:
     refuse(10, f"ya corren {workers} workers (máximo 3)")
+elif workers >= allowed:
+    refuse(10, f"{cupo_texto}: máximo {allowed} worker{'s' if allowed > 1 else ''} en paralelo; "
+               f"corriendo {workers}")
 PY
 }
 
@@ -288,7 +317,7 @@ slug=$(gh repo view "$origin" --json nameWithOwner | python3 -c 'import json,sys
 checks=$(rhythm_checks) || die 5 "falló la comprobación de ritmo; no se lanzó nada"
 item=$(printf '%s\n' "$checks" | awk -F'\t' '$1 == "item" {print $2}')
 refusals=$(printf '%s\n' "$checks" | awk -F'\t' '$1 == "rechazo" {print "- " $3}')
-echo "workers lanzados corriendo: $(printf '%s\n' "$checks" | awk -F'\t' '$1 == "workers" {print $2}') (máximo 3)"
+echo "workers lanzados corriendo: $(printf '%s\n' "$checks" | awk -F'\t' '$1 == "workers" {print $2 " (máximo " $3 ")"}')"
 if [ -n "$refusals" ]; then
   if [ "$forzado" -eq 0 ]; then
     code=$(printf '%s\n' "$checks" | awk -F'\t' '$1 == "rechazo" {print $2; exit}')

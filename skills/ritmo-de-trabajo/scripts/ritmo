@@ -2,12 +2,16 @@
 """Print the current block of the working day, the next one (Europe/Madrid) and how much
 of the Claude 5-hour usage window is spent.
 
-Usage: ritmo [--bloque | --cupo]
+Usage: ritmo [--bloque | --cupo | --cupo-detalle]
   --bloque  print only the key of the current block (daily, merge, desarrollo,
             definir or fuera), for scripts. lanzar-worker (skill tarea-en-worktree)
             reads it: BLOQUES below are the only block times.
   --cupo    print only the percent of the 5-hour window used (an integer, 0 once the
-            window renewed) or "desconocido", for scripts. lanzar-worker reads it.
+            window renewed) or "desconocido", for scripts.
+  --cupo-detalle  print "<percent> <minutes until the window renews>" (minutes 0-300,
+            from the reset HH:MM and the clock; "0 300" once the window renewed) or
+            "desconocido", for scripts. lanzar-worker reads it to decide how many
+            workers may run in parallel.
 Usage data: the file the pi extension extensions/cupo-ia.ts writes (CUPO_IA_FILE, default
   ~/.cache/xoje/cupo-ia.json). Missing, unreadable or older than 10 minutes means unknown.
 Env: RITMO_AHORA=HH:MM fixes the clock only together with RITMO_TEST=1 (tests);
@@ -68,23 +72,47 @@ def linea_cupo():
     return f"Cupo IA: {pct}% de la ventana de 5 h (se renueva {hora})"
 
 
+VENTANA_MIN = 5 * 60
+
+
+def minutos(hhmm):
+    h, m = hhmm.split(":")
+    return int(h) * 60 + int(m)
+
+
+def reloj():
+    """Return the current "HH:MM" (RITMO_AHORA only with RITMO_TEST=1), or None if bad."""
+    ahora = os.environ.get("RITMO_AHORA") if os.environ.get("RITMO_TEST") == "1" else None
+    if not ahora:
+        return datetime.datetime.now(ZoneInfo(TZ)).strftime("%H:%M")
+    try:
+        return datetime.datetime.strptime(ahora, "%H:%M").strftime("%H:%M")
+    except ValueError:
+        print(f"ritmo: RITMO_AHORA tiene que ser HH:MM: {ahora}", file=sys.stderr)
+        return None
+
+
 def main(argv):
     if argv == ["--cupo"]:
         pct, _ = leer_cupo()
         print("desconocido" if pct is None else pct)
         return 0
-    if argv not in ([], ["--bloque"]):
+    if argv not in ([], ["--bloque"], ["--cupo-detalle"]):
         print(__doc__.strip(), file=sys.stderr)
         return 2
-    ahora = os.environ.get("RITMO_AHORA") if os.environ.get("RITMO_TEST") == "1" else None
-    if ahora:
-        try:
-            ahora = datetime.datetime.strptime(ahora, "%H:%M").strftime("%H:%M")
-        except ValueError:
-            print(f"ritmo: RITMO_AHORA tiene que ser HH:MM: {ahora}", file=sys.stderr)
-            return 2
-    else:
-        ahora = datetime.datetime.now(ZoneInfo(TZ)).strftime("%H:%M")
+    ahora = reloj()
+    if ahora is None:
+        return 2
+    if argv == ["--cupo-detalle"]:
+        pct, hora = leer_cupo()
+        if pct is None:
+            print("desconocido")
+        elif hora is None:
+            print(f"0 {VENTANA_MIN}")
+        else:
+            faltan = (minutos(hora) - minutos(ahora)) % (24 * 60)
+            print(f"{pct} {min(faltan, VENTANA_MIN)}")
+        return 0
     actual = next((i for i, b in enumerate(BLOQUES) if b[0] <= ahora < b[1]), None)
     if argv:
         print("fuera" if actual is None else BLOQUES[actual][2])
