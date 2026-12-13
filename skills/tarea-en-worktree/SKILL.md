@@ -46,7 +46,8 @@ El worker es siempre pi.
   nivel bajo lo mergea el orquestador; el medio y el alto, el humano. El worker nunca mergea.
 - **Como mucho 3 workers trabajando a la vez** y ninguno nuevo con 5 o más PRs esperando
   revisión: más agotan el límite de uso del modelo y la CPU compartida. Uno en "listo para
-  merge" ya no trabaja: libera su lugar (paso 5 del orquestador).
+  merge" ya no trabaja: libera su lugar (paso 5 del orquestador), y el siguiente sale por
+  [`Prioridad`](../ritmo-de-trabajo/SKILL.md#prioridad), sin preguntar.
 - **Suites en primer plano.** El orquestador, el worker y todo verificador corren la suite
   completa en primer plano y esperan su resultado antes de terminar el turno: el aviso de un
   trabajo en segundo plano no le llega a un subagente que ya terminó (dos verificadores
@@ -158,8 +159,13 @@ El worker es siempre pi.
    no reportar el lanzamiento hasta que `lanzar-worker` diga `pi arrancó`.
 5. **Vigilar al worker** hasta que reporte "listo para merge" y entonces **liberar su lugar**:
    `orca terminal close --worktree path:<ruta> --all`, conservando el worktree. Si la
-   revisión pide cambios, relanzar pi ahí con `lanzar-worker` (misma rama, traspaso con lo
-   pedido). El traspaso lleva la
+   revisión o un verificador piden correcciones, relanzar pi ahí con `lanzar-worker` (mismo
+   worktree y misma rama, con el [traspaso de corrección](references/traspaso.md#traspaso-de-corrección)).
+   El issue ya no está en `Listo` y `lanzar-worker` lo rechaza con 7: el relanzamiento para
+   corregir el PR abierto de su propio issue va con `--forzar "<motivo>"` (por ejemplo
+   `--forzar "correcciones de la revisión del PR #12"`), sin volver a preguntar cuando el
+   owner ya aprobó la ruta de corrección de ese PR. Vale sólo si la única negativa es la 7;
+   las demás se tratan como siempre. El traspaso lleva la
    autorización explícita de commit, push y PR: sin ella el harness del worker (pi) para
    antes de publicar. Vigilar con [`vigilar-workers`](scripts/vigilar-workers) en segundo
    plano (`vigilar-workers --interval 60`, o `--once` en un bucle propio): imprime una
