@@ -1,6 +1,6 @@
 ---
 name: especificar-con-gherkin
-description: Especifica el comportamiento de un producto en Gherkin antes de crear issues o escribir código, con escenarios de operación, glosario y escenarios acordados con el humano que después se vuelven pruebas de aceptación ejecutables. Úsala al definir una épica, una capacidad o un issue de producto, cuando un término admite dos lecturas, o al convertir un escenario acordado en un test de aceptación.
+description: Especifica el comportamiento de un producto en Gherkin antes de crear issues o escribir código: cada épica parte de una hipótesis falsable y su rebanada vertical mínima, con escenarios de operación, glosario y escenarios acordados con el humano que después se vuelven pruebas de aceptación ejecutables. Úsala al definir una épica, una capacidad o un issue de producto, cuando un término admite dos lecturas, o al convertir un escenario acordado en un test de aceptación.
 ---
 
 # Especificar con Gherkin
@@ -19,6 +19,27 @@ checkbox y aun así no servir.
 | Suite de aceptación del proyecto (por ejemplo `tests/acceptance/`) | Escenarios acordados ya implementados, con sus pasos | Sí, en CI |
 
 Ver [herramientas por stack](references/herramientas.md) para la suite ejecutable.
+
+## Épica: hipótesis y rebanada
+
+Una épica es una apuesta: se construye lo mínimo que la prueba, se mide con uso real y se
+aprende antes de seguir. Al definirla, antes de los pasos de abajo:
+
+1. **Hipótesis falsable.** Una frase con resultado y medida que el uso real puede refutar:
+   "si tengo X, produzco un video en Y horas". Si nada la puede refutar, reescribirla con el
+   owner.
+2. **Métrica y uso.** Nombrar la métrica (por ejemplo horas por video), el valor esperado y
+   cómo la va a usar el owner: qué tarea real hace, con qué material y cuándo.
+3. **Rebanada mínima.** El camino de punta a punta más fino que prueba la hipótesis; los
+   pasos manuales valen (copiar un archivo, correr un comando en vez de una pantalla). Sólo
+   sus escenarios e issues se planifican en detalle con los pasos de abajo. Un prerrequisito
+   (deploy, login, configuración) entra sólo si la rebanada no anda sin él.
+4. **Resto al backlog.** Todo lo demás queda en la épica como backlog sin refinar, una línea
+   por idea: no es un plan comprometido. Se refina cuando la medición de una rebanada lo elige.
+
+Terminado cuando la épica tiene hipótesis, métrica con su uso, los escenarios e issues de la
+rebanada y el backlog en una línea por idea. La rebanada se cierra midiendo, no sólo con sus
+merges: paso "Medir" de [retrospectiva de épica](../retrospectiva-epica/SKILL.md).
 
 ## Pasos
 
@@ -41,8 +62,8 @@ Ver [herramientas por stack](references/herramientas.md) para la suite ejecutabl
    se corrige o se borra. Terminado cuando todo escenario que va a entrar en issues está
    `@acordado`.
 5. **De escenarios a issues.** Cada issue cita los escenarios que cubre (archivo y nombre); sus
-   criterios de aceptación salen de esos escenarios. Un escenario sin issue que lo cubra es un
-   hueco del desglose.
+   criterios de aceptación salen de esos escenarios. Un escenario de la rebanada sin issue que
+   lo cubra es un hueco del desglose.
    Si la issue crea o cambia escenarios, su cuerpo lleva la sección que imprime
    `scripts/escenarios-md --changed` corrida en local (tabla, un `<details>` por regla y marcas
    🆕 ✏️ 🗑️ contra la rama base). Terminado cuando la sección está en el cuerpo y salió de la

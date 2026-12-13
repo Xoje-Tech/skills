@@ -5,6 +5,9 @@ Un issue pasa a `Etapa = Listo` sólo con todos los puntos hechos. Uno que no ap
 
 - [ ] **Resultado comprobable:** criterios de aceptación que se pueden verificar con un
       test, un comando o un recorrido concreto.
+- [ ] **Rebanada actual:** la issue pertenece a la rebanada en curso de su épica, o dice por
+      qué entra antes. Un prerrequisito (deploy, login) entra sólo si la rebanada lo
+      necesita. Ver [especificar con Gherkin](../../especificar-con-gherkin/SKILL.md).
 - [ ] **Alcance y fuera de alcance** escritos.
 - [ ] **Escenarios acordados** cuando cambia el comportamiento, citados y mostrados con
       `escenarios-md` de [especificar con Gherkin](../../especificar-con-gherkin/SKILL.md).
