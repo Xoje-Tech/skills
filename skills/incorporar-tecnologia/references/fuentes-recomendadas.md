@@ -28,6 +28,13 @@ explícita, una por una).
 | TanStack Query v5 | `rbaumier/skills/tanstack-query` | Comunidad | `c73c0d7` | Paquete híbrido con script placeholder ejecutable y templates: sólo lectura |
 
 Sin skill, por documentación oficial: Tailwind CSS, Biome, Cucumber.js y Storybook.
+
+Flujo de entrega y métricas (lead time, frecuencia de deploy, tasa de fallos, tiempo de
+recuperación, eficiencia de flujo): la guía oficial de DORA,
+[Value stream mapping for software delivery](https://dora.dev/guides/value-stream-management/),
+sin skill. No hay skill oficial; las de comunidad que la cubren (`dora-metrics`,
+`flow-metrics-review`, `thinking-reversibility`) se revisaron el 2026-12-13 y no se
+adoptaron.
 Python: las skills propias `desarrollar-python` y `verificar-python` de este repo.
 
 Al probar una fuente nueva en un proyecto, agregar su fila aquí en un PR.
