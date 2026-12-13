@@ -14,13 +14,24 @@ import subprocess
 import tempfile
 import time
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 RITMO = pathlib.Path(__file__).resolve().parent.parent / "skills" / "ritmo-de-trabajo" / "scripts" / "ritmo"
 
 
 SIN_DATO = "Cupo IA: sin dato reciente\n"
+
+
+def renueva_en(ahora: str, minutos: int) -> float:
+    """Next real timestamp whose Europe/Madrid time is `ahora` + `minutos` (HH:MM)."""
+    h, m = map(int, ahora.split(":"))
+    total = (h * 60 + m + minutos) % (24 * 60)
+    now = datetime.now(ZoneInfo("Europe/Madrid"))
+    target = now.replace(hour=total // 60, minute=total % 60, second=0, microsecond=0)
+    if target.timestamp() <= time.time() + 120:
+        target += timedelta(days=1)
+    return target.timestamp()
 
 
 def ritmo(ahora: str | None, *args: str, cupo: str = "/nonexistent/cupo-ia.json") -> subprocess.CompletedProcess:
@@ -124,6 +135,31 @@ class CupoTest(unittest.TestCase):
 
     def test_bloque_and_cupo_are_exclusive(self) -> None:
         self.assertEqual(ritmo("12:00", "--bloque", "--cupo").returncode, 2)
+        self.assertEqual(ritmo("12:00", "--cupo", "--cupo-detalle").returncode, 2)
+
+    def test_cupo_detalle_prints_percent_and_minutes_to_reset(self) -> None:
+        for ahora, minutos in [("12:00", 150), ("10:00", 31), ("23:00", 90), ("12:00", 0)]:
+            with self.subTest(ahora=ahora, minutos=minutos):
+                path = self.cupo_file(usado=0.623, renueva=renueva_en(ahora, minutos), actualizado=time.time())
+                result = ritmo(ahora, "--cupo-detalle", cupo=path)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, f"62 {minutos}\n")
+                self.assertEqual(result.stderr, "")
+                # --cupo keeps its output: only the percent.
+                self.assertEqual(ritmo(ahora, "--cupo", cupo=path).stdout, "62\n")
+
+    def test_cupo_detalle_unknown_and_renewed(self) -> None:
+        now = time.time()
+        stale = self.cupo_file(usado=0.5, renueva=now + 3600, actualizado=now - 11 * 60)
+        self.assertEqual(ritmo("12:00", "--cupo-detalle", cupo=stale).stdout, "desconocido\n")
+        self.assertEqual(ritmo("12:00", "--cupo-detalle").stdout, "desconocido\n")
+        renewed = self.cupo_file(usado=0.95, renueva=now - 60, actualizado=now - 2 * 3600)
+        self.assertEqual(ritmo("12:00", "--cupo-detalle", cupo=renewed).stdout, "0 300\n")
+
+    def test_cupo_detalle_rejects_bad_clock(self) -> None:
+        result = ritmo("25:99", "--cupo-detalle")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("RITMO_AHORA", result.stderr)
 
 
 if __name__ == "__main__":

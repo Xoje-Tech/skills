@@ -33,7 +33,8 @@ desarrollo ni de noche. La ventana de 5 horas de uso del modelo empieza con el p
 lanzamiento; el chat de la sesión de definir gasta el mismo presupuesto.
 
 `ritmo` también imprime cuánto de esa ventana se usó (`Cupo IA: 62% de la ventana de 5 h (se
-renueva 16:10)`; `--cupo` sólo el número o `desconocido`). Lo lee del archivo que escribe la
+renueva 16:10)`; `--cupo` sólo el número o `desconocido`; `--cupo-detalle` el número y los
+minutos hasta renovarse, `62 150`, o `desconocido`). Lo lee del archivo que escribe la
 extensión [cupo-ia](extensions/cupo-ia.ts), que el dueño instala en
 `~/.pi/agent/extensions/cupo-ia.ts`: copia el dato que Claude manda en cada respuesta, el
 mismo que muestra la barra de Gentle Shell. Sin dato de los últimos 10 minutos dice
@@ -50,8 +51,12 @@ Cómo se dimensiona, se parte y se escribe cada issue, y cuándo va una épica:
 tablero y sus comandos: [tablero Trabajo](references/tablero-trabajo.md).
 
 `lanzar-worker` rechaza (sin crear ni enviar nada) un issue que no esté listo, un lanzamiento
-fuera del bloque de desarrollo, una cola de 5 o más PRs, un cuarto worker y un cupo de IA al
-80% o más (`ritmo --cupo`; si es desconocido sólo avisa). Sólo se fuerza con
+fuera del bloque de desarrollo, una cola de 5 o más PRs y un worker más de los que deja el
+cupo de IA. El cupo no frena: ajusta cuántos workers pueden correr según el ritmo de gasto
+hasta la renovación (`ritmo --cupo-detalle`). Si el ritmo actual llega al 100% antes de
+renovarse, baja a 2 o a 1 worker; nunca menos de 1, salvo con el cupo al 95% o más y más de
+30 minutos para renovarse. Si es desconocido sólo avisa y deja 3 (la cuenta, en
+[tarea en worktree](../tarea-en-worktree/SKILL.md)). Sólo se fuerza con
 el OK explícito del humano, con `--forzar "<motivo>"`, que deja el motivo como comentario en
 el issue. Todo lanzamiento, también el de mantenimiento, va con su issue: sin `--issue` no se
 lanza, ni forzado.
@@ -89,7 +94,7 @@ En duda entre dos niveles, el más alto.
 
 ## Cola de revisión
 
-Como mucho **3 workers** a la vez y ningún lanzamiento nuevo mientras **5 o más PRs no
+Como mucho **3 workers** a la vez (menos si el cupo de IA no llega a la renovación) y ningún lanzamiento nuevo mientras **5 o más PRs no
 borrador** esperan revisión del humano en los repos configurados. Los PRs de bots
 (release-please y cualquier autor bot) no cuentan; tampoco cuentan como workers la sesión
 del orquestador ni las del humano, sólo los lanzados con `lanzar-worker`. Con la cola llena, el

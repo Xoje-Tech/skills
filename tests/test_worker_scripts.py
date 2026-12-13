@@ -24,6 +24,8 @@ import tempfile
 import textwrap
 import time
 import unittest
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 SCRIPTS = pathlib.Path(__file__).resolve().parent.parent / "skills" / "tarea-en-worktree" / "scripts"
 LANZAR = SCRIPTS / "lanzar-worker"
@@ -294,11 +296,17 @@ class FakeEnv:
     def sends(self) -> list[str]:
         return [c[c.index("--text") + 1] for c in self.calls() if c[:2] == ["terminal", "send"]]
 
-    def write_cupo(self, usado: float) -> None:
-        """Write the usage file the cupo-ia extension keeps (fresh, window not renewed)."""
-        now = time.time()
-        pathlib.Path(self.env["CUPO_IA_FILE"]).write_text(
-            json.dumps({"usado": usado, "renueva": now + 3600, "actualizado": now}))
+    def write_cupo(self, pct: int, minutos: int) -> None:
+        """Write the usage file the cupo-ia extension keeps (fresh, window not renewed): `pct`
+        used, renewing `minutos` after RITMO_AHORA (the next real time with that HH:MM)."""
+        h, m = map(int, self.env["RITMO_AHORA"].split(":"))
+        total = (h * 60 + m + minutos) % (24 * 60)
+        now = datetime.now(ZoneInfo("Europe/Madrid"))
+        renueva = now.replace(hour=total // 60, minute=total % 60, second=0, microsecond=0)
+        if renueva.timestamp() <= time.time() + 120:
+            renueva += timedelta(days=1)
+        pathlib.Path(self.env["CUPO_IA_FILE"]).write_text(json.dumps(
+            {"usado": pct / 100, "renueva": renueva.timestamp(), "actualizado": time.time()}))
 
     def set_state(self, **changes) -> None:
         state = json.loads((self.dir / "state.json").read_text())
@@ -654,33 +662,97 @@ class LaunchRefusalsTest(unittest.TestCase):
         self.assertLess(calls.index(comments[0]),
                         next(i for i, c in enumerate(calls) if c[:2] == ["worktree", "create"]))
 
-    def test_refuses_when_usage_window_is_at_80_percent(self) -> None:
-        for usado in [0.80, 0.97]:
-            with self.subTest(usado=usado):
-                fake = self.fake()
-                fake.write_cupo(usado)
-                self.assert_refused(fake, 11, f"cupo de IA al {round(usado * 100)}%")
+    def running(self, fake: FakeEnv, n: int) -> None:
+        """Make `n` launched workers run (pi terminals in registered worktrees)."""
+        pis = [terminal(f"term_{i}", f"π - w{i}", path=f"/work/wt/w{i}") for i in range(n)]
+        fake.set_state(all_terminals=pis)
+        fake.register(*(t["worktreePath"] for t in pis))
 
-    def test_launches_below_80_percent(self) -> None:
+    def test_usage_sets_how_many_workers_may_run(self) -> None:
+        # (pct used, minutes to the 5-hour reset, allowed workers)
+        cases = [
+            (40, 150, 3),  # projection 80%
+            (50, 150, 3),  # projection exactly 100%
+            (90, 10, 3),   # projection 93%: high but the reset is near
+            (60, 300, 3),  # window just started: projection = pct
+            (55, 150, 2),  # projection 110%
+            (70, 150, 1),  # projection 140%
+            (88, 135, 1),  # projection 160%: the formula gives 0, never less than 1
+            (80, 200, 1),  # 80% no longer stops the launch
+            (95, 30, 1),   # 95% with 30 minutes left still launches
+        ]
+        for pct, minutos, allowed in cases:
+            with self.subTest(pct=pct, minutos=minutos):
+                fake = self.fake()
+                fake.write_cupo(pct, minutos)
+                result = fake.run(LANZAR, *lanzar_args(fake))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"workers lanzados corriendo: 0 (máximo {allowed})\n", result.stdout)
+                self.assertNotIn("cupo", result.stderr)
+
+    def test_launches_while_fewer_workers_run_than_allowed(self) -> None:
         fake = self.fake()
-        fake.write_cupo(0.79)
+        fake.write_cupo(55, 150)
+        self.running(fake, 1)
         result = fake.run(LANZAR, *lanzar_args(fake))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn("cupo", result.stderr)
+        self.assertIn("workers lanzados corriendo: 1 (máximo 2)\n", result.stdout)
 
-    def test_unknown_usage_warns_and_launches(self) -> None:
+    def test_refuses_when_running_workers_reach_the_allowed_count(self) -> None:
+        cases = [
+            (88, 135, 2, "cupo de IA 88% (proyección 160% a la renovación en 135 min): "
+                         "máximo 1 worker en paralelo; corriendo 2"),
+            (70, 150, 1, "cupo de IA 70% (proyección 140% a la renovación en 150 min): "
+                         "máximo 1 worker en paralelo; corriendo 1"),
+            (55, 150, 2, "cupo de IA 55% (proyección 110% a la renovación en 150 min): "
+                         "máximo 2 workers en paralelo; corriendo 2"),
+            (40, 150, 3, "cupo de IA 40% (proyección 80% a la renovación en 150 min): "
+                         "máximo 3 workers en paralelo; corriendo 3"),
+        ]
+        for pct, minutos, n, message in cases:
+            with self.subTest(pct=pct, running=n):
+                fake = self.fake()
+                fake.write_cupo(pct, minutos)
+                self.running(fake, n)
+                self.assert_refused(fake, 10, f"- {message}\n")
+                self.assertEqual(fake.registered(), [f"/work/wt/w{i}" for i in range(n)])
+
+    def test_stops_at_95_percent_with_more_than_30_minutes_left(self) -> None:
+        for pct, minutos in [(95, 31), (99, 200)]:
+            with self.subTest(pct=pct, minutos=minutos):
+                fake = self.fake()
+                fake.write_cupo(pct, minutos)
+                self.assert_refused(
+                    fake, 11, f"- cupo de IA al {pct}% de la ventana de 5 h y faltan {minutos} min "
+                              "para renovarse (frena con 95% o más y más de 30 min)\n")
+                self.assertEqual(fake.registered(), [])
+
+    def test_unknown_usage_warns_and_allows_three(self) -> None:
         fake = self.fake()  # no usage file
         result = fake.run(LANZAR, *lanzar_args(fake))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("aviso: cupo de IA desconocido", result.stderr)
-
-    def test_forzar_overrides_the_usage_refusal(self) -> None:
+        self.assertIn("workers lanzados corriendo: 0 (máximo 3)\n", result.stdout)
         fake = self.fake()
-        fake.write_cupo(0.9)
+        self.running(fake, 2)
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("workers lanzados corriendo: 2 (máximo 3)\n", result.stdout)
+
+    def test_forzar_overrides_the_usage_refusals(self) -> None:
+        fake = self.fake()
+        fake.write_cupo(97, 120)
         result = fake.run(LANZAR, *lanzar_args(fake), "--forzar", "urgente, lo pidió el humano")
         self.assertEqual(result.returncode, 0, result.stderr)
         body = next(c for c in fake.calls() if c[:3] == ["gh", "issue", "comment"])[-1]
-        self.assertIn("cupo de IA al 90%", body)
+        self.assertIn("cupo de IA al 97%", body)
+        fake = self.fake()
+        fake.write_cupo(88, 135)
+        self.running(fake, 1)
+        result = fake.run(LANZAR, *lanzar_args(fake), "--forzar", "urgente, lo pidió el humano")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        body = next(c for c in fake.calls() if c[:3] == ["gh", "issue", "comment"])[-1]
+        self.assertIn("máximo 1 worker en paralelo; corriendo 1", body)
 
     def test_forzar_needs_a_reason(self) -> None:
         fake = self.fake()

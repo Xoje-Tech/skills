@@ -44,8 +44,8 @@ El worker es siempre pi.
   del humano.
 - **Merge por nivel de riesgo** ([ritmo de trabajo](../ritmo-de-trabajo/SKILL.md)): el de
   nivel bajo lo mergea el orquestador; el medio y el alto, el humano. El worker nunca mergea.
-- **Como mucho 3 workers trabajando a la vez** y ninguno nuevo con 5 o más PRs esperando
-  revisión: más agotan el límite de uso del modelo y la CPU compartida. Uno en "listo para
+- **Como mucho 3 workers trabajando a la vez**, menos si el cupo de IA no llega a la
+  renovación (paso 3), y ninguno nuevo con 5 o más PRs esperando revisión: más agotan el límite de uso del modelo y la CPU compartida. Uno en "listo para
   merge" ya no trabaja: libera su lugar (paso 5 del orquestador).
 - **Suites en primer plano.** El orquestador, el worker y todo verificador corren la suite
   completa en primer plano y esperan su resultado antes de terminar el turno: el aviso de un
@@ -128,7 +128,17 @@ El worker es siempre pi.
    [ritmo](../ritmo-de-trabajo/SKILL.md) y rechaza con su código: 7 si el issue no está
    abierto con `Etapa = Listo` en el proyecto, 8 fuera del bloque de desarrollo, 9 con 5 o
    más PRs no borrador abiertos en los repos de la cola (los de autores bot, como
-   release-please, no cuentan), 10 con 3 workers corriendo. El proyecto es configuración
+   release-please, no cuentan), 10 con tantos workers corriendo como deja el cupo de IA
+   (como mucho 3) y 11 con el cupo al 95% o más y más de 30 minutos para renovarse.
+   **El cupo no frena: ajusta cuántos workers pueden correr según el ritmo de gasto hasta
+   la renovación.** Lo lee de `ritmo --cupo-detalle` (porcentaje usado y minutos hasta
+   renovar la ventana de 5 h) y proyecta el gasto a la renovación con el ritmo actual:
+   `porcentaje × 300 / minutos transcurridos`. Si la proyección no pasa de 100%, deja 3; si
+   llega al 100% antes de renovarse, baja a 2 o a 1 (`3 × (100 − porcentaje) / (proyección −
+   porcentaje)`, redondeado hacia abajo). Nunca menos de 1, salvo con el cupo al 95% o más y
+   más de 30 minutos para renovarse. La negativa 10 lo explica: `cupo de IA 88% (proyección
+   160% a la renovación en 135 min): máximo 1 worker en paralelo; corriendo 2`. Con el cupo
+   desconocido sólo avisa y deja 3. El proyecto es configuración
    (`WORKER_PROJECT_OWNER` y `WORKER_PROJECT_NUMBER`), igual que los repos de la cola
    (`WORKER_QUEUE_REPOS`, por defecto el del lanzamiento). Sólo con el OK explícito del
    humano, `--forzar "<motivo>"` salta las negativas y comenta el motivo y las negativas en
@@ -148,7 +158,8 @@ El worker es siempre pi.
      `${XDG_STATE_HOME:-~/.local/state}/lanzar-worker/workers`), una por línea. Cuenta como
      worker cada terminal con `π` en el título, no huérfana, cuyo worktree está en ese
      registro; la sesión del orquestador en el clon principal y las sesiones del humano no
-     cuentan. Al empezar imprime `workers lanzados corriendo: <n> (máximo 3)`. Cerrar la
+     cuentan. Al empezar imprime `workers lanzados corriendo: <n> (máximo <m>)`, con `<m>`
+     el máximo que deja el cupo. Cerrar la
    terminal de un worker terminado (paso 5) lo saca de la cuenta y deja su worktree.
 
    El traspaso va siempre como archivo, nunca como texto en `--prompt`: Orca escribe el
