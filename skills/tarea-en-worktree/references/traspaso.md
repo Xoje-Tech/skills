@@ -1,6 +1,6 @@
 # Prompt de traspaso al worker
 
-El orquestador completa esta plantilla y la guarda en un archivo temporal fuera del repo; pi la recibe con `pi @<archivo>`. Los criterios de aceptación
+El orquestador completa esta plantilla y la guarda en una carpeta nueva de `mktemp -d`, fuera del repo; pi la recibe con `pi @<archivo>`. Los criterios de aceptación
 se copian del issue tal cual, sin resumirlos.
 
 ```text
@@ -29,7 +29,11 @@ estandar-proyecto, y el AGENTS.md del proyecto, que gana ante cualquier diferenc
 0. Primera acción: `git push --dry-run -q origin HEAD`. Si te pide permiso, pará y
    avisame: la configuración de permisos no cargó.
 1. Leé el issue con `gh issue view <n> --comments` y resolvelo con tests primero y la
-   verificación completa del proyecto.
+   verificación completa del proyecto. Corré la suite en primer plano y esperá su resultado
+   antes de terminar el turno; lo mismo le pedís a todo subagente verificador: el aviso de un
+   trabajo en segundo plano no le llega a un subagente que ya terminó. pytest con
+   `-n <n-de-pytest>` (somos <n-workers> workers en esta máquina), nunca `-n auto`; CI sigue
+   con `-n auto`.
 2. Pusheá con `git push origin <tipo>/<n>-<slug>` (sin `-u`) y abrí el PR con
    `gh pr create --head <tipo>/<n>-<slug>`: `Closes #<n>`, evidencia por escenario y por criterio, y
    lo que quedó fuera. Si el proyecto tiene suite de aceptación, los escenarios acordados que
@@ -47,8 +51,10 @@ estandar-proyecto, y el AGENTS.md del proyecto, que gana ante cualquier diferenc
 Entorno compartido (la máquina la usan otros workers): la extensión orca-worker-rules
 bloquea `git worktree add`, `git clone`, `yes`/`stress`, `uv sync`/`npm ci`/`pip install`
 fuera del worktree y todo `rm` de una ruta absoluta fuera de este worktree o de tu
-`TMPDIR`. No es un sandbox: valen igual las reglas del `AGENTS.md` del repo. Temporales con
-`mktemp -d` o `tmp_path`, sin borrarlos, y `"${dir:?}"` antes de un `rm` con variables.
+`TMPDIR`. No es un sandbox: valen igual las reglas del `AGENTS.md` del repo. Temporales: una
+carpeta nueva por corrida con `mktemp -d` (o `tmp_path`), que queda como está. Nunca `rm -rf`
+de temporales: cada uno le pide permiso al humano. `"${dir:?}"` antes de otro `rm` con
+variables.
 
 Alcance estricto: implementá sólo lo que piden los criterios de aceptación.
 - Una mejora o funcionalidad extra que te parezca valiosa: no la implementes; proponémela

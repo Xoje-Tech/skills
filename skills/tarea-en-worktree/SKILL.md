@@ -44,8 +44,13 @@ El worker es siempre pi.
   del humano.
 - **Merge por nivel de riesgo** ([ritmo de trabajo](../ritmo-de-trabajo/SKILL.md)): el de
   nivel bajo lo mergea el orquestador; el medio y el alto, el humano. El worker nunca mergea.
-- **Como mucho 3 workers a la vez** y ninguno nuevo con 5 o más PRs esperando revisión: más
-  agotan el límite de uso del modelo y la CPU compartida.
+- **Como mucho 3 workers trabajando a la vez** y ninguno nuevo con 5 o más PRs esperando
+  revisión: más agotan el límite de uso del modelo y la CPU compartida. Uno en "listo para
+  merge" ya no trabaja: libera su lugar (paso 5 del orquestador).
+- **Suites en primer plano.** El orquestador, el worker y todo verificador corren la suite
+  completa en primer plano y esperan su resultado antes de terminar el turno: el aviso de un
+  trabajo en segundo plano no le llega a un subagente que ya terminó (dos verificadores
+  cerraron sin veredicto). El encargo a cada verificador lo dice.
 - **Carril de dudas:** ninguna duda deja a un worker esperando al humano. La técnica la decide
   el orquestador y la anota en el issue; la de producto va como comentario en el issue con la
   etiqueta `duda-producto` y el worker sigue con el resto.
@@ -70,8 +75,8 @@ El worker es siempre pi.
 2. **Ready.** El issue tiene que estar en `Listo` en el tablero "Trabajo" tras la
    [checklist de Ready](../ritmo-de-trabajo/references/checklist-ready.md); si no, vuelve a la
    sesión de definir.
-3. **Worktree y worker.** Escribir el [traspaso](references/traspaso.md) en un archivo
-   temporal fuera del repo y lanzar con [`lanzar-worker`](scripts/lanzar-worker):
+3. **Worktree y worker.** Escribir el [traspaso](references/traspaso.md) en una carpeta nueva
+   de `mktemp -d`, fuera del repo, y lanzar con [`lanzar-worker`](scripts/lanzar-worker):
 
    Los scripts viven en `scripts/` dentro de la carpeta de esta skill (instalada, por
    ejemplo, en `~/.agents/skills/tarea-en-worktree/scripts/`).
@@ -100,6 +105,11 @@ El worker es siempre pi.
    El traspaso nombra las skills cuyo criterio de terminado aplica (por ejemplo
    `disenar-interfaz-web` si el cambio toca UI o diseño): con esa lista se contrasta el
    reporte en el paso 6.
+
+   El traspaso también fija el `-n` de pytest para la carga compartida: con varios workers,
+   el total de procesos queda bajo los núcleos (`-n 2` con 3 workers en 8 núcleos); CI sigue
+   con `-n auto`. Tres suites `-n auto` a la vez llevaron la carga a 130 en 8 núcleos y
+   cortaron corridas por tiempo.
 
    Crea el worktree (o usa el que ya tiene esa rama), espera a que termine el setup y el
    shell quede quieto, manda una sola línea (`env TMPDIR=… PYTHONDONTWRITEBYTECODE=1
@@ -138,14 +148,18 @@ El worker es siempre pi.
      `${XDG_STATE_HOME:-~/.local/state}/lanzar-worker/workers`), una por línea. Cuenta como
      worker cada terminal con `π` en el título, no huérfana, cuyo worktree está en ese
      registro; la sesión del orquestador en el clon principal y las sesiones del humano no
-     cuentan. Al empezar imprime `workers lanzados corriendo: <n> (máximo 3)`.
+     cuentan. Al empezar imprime `workers lanzados corriendo: <n> (máximo 3)`. Cerrar la
+   terminal de un worker terminado (paso 5) lo saca de la cuenta y deja su worktree.
 
    El traspaso va siempre como archivo, nunca como texto en `--prompt`: Orca escribe el
    comando en el shell (fish, zsh…) y caracteres como `(`, `$` o comillas lo rompen.
    `<tipo>` es el de Conventional Commits (`feat`, `fix`, `docs`, `ci`…).
 4. **Confirmar el arranque.** Con salida distinta de 0, leer el motivo, corregir y relanzar;
    no reportar el lanzamiento hasta que `lanzar-worker` diga `pi arrancó`.
-5. **Vigilar al worker** hasta que reporte "listo para merge". El traspaso lleva la
+5. **Vigilar al worker** hasta que reporte "listo para merge" y entonces **liberar su lugar**:
+   `orca terminal close --worktree path:<ruta> --all`, conservando el worktree. Si la
+   revisión pide cambios, relanzar pi ahí con `lanzar-worker` (misma rama, traspaso con lo
+   pedido). El traspaso lleva la
    autorización explícita de commit, push y PR: sin ella el harness del worker (pi) para
    antes de publicar. Vigilar con [`vigilar-workers`](scripts/vigilar-workers) en segundo
    plano (`vigilar-workers --interval 60`, o `--once` en un bucle propio): imprime una
@@ -168,9 +182,12 @@ El worker es siempre pi.
    - Pide un consentimiento o muestra un cartel de permiso del harness: es una decisión del
      humano; llevársela tal cual y no contestarla por él.
 
-   Toda espera en segundo plano (PR abierto, checks, merge) lleva **tiempo máximo** y avisa
-   también cuando el PR queda `BEHIND` o `DIRTY` frente a la rama base: si sólo espera
-   "verde y al día" y el worker está quieto, se cuelga sin avisar.
+   Vigilar también el estado de cada PR, no sólo las terminales
+   (`gh pr view <pr> --json mergeStateStatus,statusCheckRollup`): `BEHIND` se pone al día
+   con `gh pr update-branch <pr>`; `DIRTY` o un check en rojo vuelven al worker. Toda espera
+   en segundo plano (PR abierto, checks, merge) lleva **tiempo máximo** y avisa también en
+   `BEHIND` o `DIRTY`: si sólo espera "verde y al día" y el worker está quieto, se cuelga
+   sin avisar.
 6. **Verificar antes de pedir el merge.** Con el worker en "listo para merge", el orquestador
    contrasta primero su reporte con el criterio de terminado (sección "Reporte") de cada
    skill que nombra el traspaso. Un "not done yet", "pendiente" o "queda para después" que
@@ -178,13 +195,11 @@ El worker es siempre pi.
    como listo. Después comprueba por su cuenta: la verificación completa del proyecto en el worktree, cada
    escenario que cita el issue recorrido sobre el producto (suite de aceptación o, si aún no
    es ejecutable, a mano o en el navegador) y, si el cambio es de seguridad, un verificador
-   independiente. Los tests de regresión que escriba un verificador entran en el PR (se los
-   pasa al worker o los commitea en la rama), nunca quedan en un directorio temporal. Lo que
+   independiente. Los tests de regresión que proponga o escriba un verificador independiente
+   entran en el PR antes de pedir el merge: el orquestador los agrega a la rama, él mismo o
+   con un writer, y sin ellos el PR no se presenta como listo. Lo que
    falle vuelve al worker. Reportar al humano el PR, los checks, cada
    escenario y criterio con su evidencia, y lo pendiente.
-   En una épica, a mitad de camino (cuando lo ya mergeado permite recorrer un escenario de
-   punta a punta), preparar una **demo** para que el humano use el producto antes de lanzar el
-   resto; lo que encuentre se convierte en escenarios o issues.
 7. **Merge y cierre.** Con el PR listo para merge, clasificarlo por
    [nivel de riesgo](../ritmo-de-trabajo/SKILL.md#merge-por-riesgo): el de nivel bajo se
    mergea y se lista en el reporte diario; el medio espera al humano en una ventana de
@@ -194,22 +209,25 @@ El worker es siempre pi.
    - Confirmar `MERGED` (`gh pr view <pr> --json state`) y que el issue se cerró; si el PR
      apunta a una rama que no es la por defecto, `Closes #n` no lo cierra: cerrarlo con un
      comentario que enlace el PR.
-   - Poner al día los demás PRs abiertos de la épica (`gh pr update-branch <pr>`, sin forzar);
-     si hay conflictos, pedírselo a su worker.
+   - Los PRs aprobados se mergean de a uno: tras cada merge, `gh pr update-branch <pr>` del
+     siguiente (sin forzar) y esperar sus checks en verde antes de mergearlo. Lo mismo con
+     los demás PRs abiertos de la épica; si hay conflictos, relanzar a su worker.
    - Repetir la prueba de guardrails (`lanzar-worker --check-guardrails`): si falla, la
      config cambió mientras corría el worker; avisar al humano antes de mergear.
    - Cerrar el worktree en este orden, que es el de la guía de Orca (`orca skills get orca-cli`):
-     1. `orca terminal close --worktree path:<ruta> --all`: detiene el agente y sus shells.
+     1. `orca terminal close --worktree path:<ruta> --all`, si quedan terminales: detiene el
+        agente y sus shells.
      2. `orca worktree rm --worktree path:<ruta> --delete-branch`.
      3. Si falla porque sólo queda `.atl/` (caché que pi reescribe), borrar esa carpeta y repetir.
      4. Comprobar que no queda la carpeta ni procesos con ese directorio.
 
      Borrar el worktree antes de cerrar las terminales deja agentes vivos sin worktree,
-     consumiendo recursos. Borrar la rama remota si el repo no lo hace solo y el archivo de
-     traspaso.
+     consumiendo recursos. Borrar la rama remota si el repo no lo hace solo; el traspaso
+     queda en su carpeta temporal.
    - Actualizar la rama base local del worktree principal (`git pull --ff-only`) y reportar.
-   - Al cerrar la última issue de una épica, proponer la
-     [retrospectiva de épica](../retrospectiva-epica/SKILL.md) antes de lanzar la siguiente.
+   - Al mergear la última issue de una rebanada, proponer el paso "Medir" de la
+     [retrospectiva de épica](../retrospectiva-epica/SKILL.md) antes de planificar la
+     siguiente; al cerrar la épica, la retrospectiva completa.
 
 ## Worker
 
@@ -242,8 +260,11 @@ El worker es siempre pi.
    fuera del entorno del worktree y todo `rm` de una ruta absoluta fuera del worktree o de
    su `TMPDIR`; el motivo del bloqueo dice qué hacer. No es un sandbox (un `python3 -c`, un
    script o los huecos conocidos de la cabecera de la extensión pueden borrar igual): valen las reglas del `AGENTS.md` del repo y estas:
-   - Temporales con `mktemp -d` (o `tmp_path` en pytest), sin borrarlos; antes de un `rm` con
-     variables, comprobar que no estén vacías (`rm -r -- "${dir:?}/x"`).
+   - Temporales: una carpeta nueva por corrida con `mktemp -d` (o `tmp_path` en pytest), que
+     queda como está. Nunca `rm -rf` de temporales: cada uno le pide permiso al humano y el
+     `AGENTS.md` dice que no se borran a mano. Antes de otro `rm` con variables, comprobar
+     que no estén vacías (`rm -r -- "${dir:?}/x"`).
+   - pytest con el `-n` que fija el traspaso, nunca `-n auto` en la máquina compartida.
    - Otro repo se lee por su ruta, sin clonarlo ni pasar `repository_root` a un subagente.
 5. **Parar en "listo para merge"** y reportar al orquestador: URL del PR, estado de los checks
    y criterios cubiertos y pendientes. Antes, recorrer el criterio de terminado (sección
