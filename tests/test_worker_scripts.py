@@ -1144,6 +1144,25 @@ class RetroRulesTest(unittest.TestCase):
         self.assertIn("es un enlace simbólico", text)
         self.assertIn("nombre Unicode parecido", text)
 
+    def test_ready_issues_carry_a_priority_and_launch_without_asking(self) -> None:
+        ritmo = self.SKILLS / "ritmo-de-trabajo"
+        text = self.flat(ritmo / "SKILL.md")
+        for rule in ["`Prioridad` (Alta, Media o Baja)", "lanza sin preguntar",
+                     "Alta > Media > Baja", "dos issues que editan el mismo archivo",
+                     "empate real", "no lo lanza hasta que la tenga"]:
+            self.assertIn(rule, text)
+        self.assertIn("**Prioridad:**", self.flat(ritmo / "references" / "checklist-ready.md"))
+
+    def test_relaunch_for_corrections_forces_only_refusal_7(self) -> None:
+        skill = self.flat(self.SKILLS / "tarea-en-worktree" / "SKILL.md")
+        for rule in ['`--forzar "<motivo>"`', "sin volver a preguntar",
+                     "ya aprobó la ruta de corrección de ese PR", "la única negativa es la 7"]:
+            self.assertIn(rule, skill)
+        handoff = self.flat(self.SKILLS / "tarea-en-worktree" / "references" / "traspaso.md")
+        self.assertIn("## Traspaso de corrección", handoff)
+        self.assertIn("copiados tal cual", handoff)
+        self.assertIn("Tests de regresión que agregás", handoff)
+
 
 if __name__ == "__main__":
     unittest.main()
