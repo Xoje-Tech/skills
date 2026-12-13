@@ -218,6 +218,12 @@ El worker es siempre pi.
    con un writer, y sin ellos el PR no se presenta como listo. Lo que
    falle vuelve al worker. Reportar al humano el PR, los checks, cada
    escenario y criterio con su evidencia, y lo pendiente.
+   - **Una sola ronda de verificación.** Tras la corrección del worker, el orquestador
+     comprueba solo que cada bloqueante quedó resuelto (su test o comando y CI en verde);
+     no lanza otro verificador ni repite la verificación completa.
+   - **Follow-ups solo con riesgo real.** Un hallazgo no bloqueante se vuelve issue solo si
+     nombra un ítem de alto riesgo (datos, seguridad, contratos, CI o despliegue) con un
+     escenario concreto que hoy puede pasar; si no, se anota en el PR y no se crea nada.
 7. **Merge y cierre.** Con el PR listo para merge, clasificarlo por
    [nivel de riesgo](../ritmo-de-trabajo/SKILL.md#merge-por-riesgo): el de nivel bajo se
    mergea y se lista en el reporte diario; el medio espera al humano en una ventana de
