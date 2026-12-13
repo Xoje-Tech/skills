@@ -8,7 +8,14 @@ Un issue pasa a `Etapa = Listo` sólo con todos los puntos hechos. Uno que no ap
 - [ ] **Alcance y fuera de alcance** escritos.
 - [ ] **Escenarios acordados** cuando cambia el comportamiento, citados y mostrados con
       `escenarios-md` de [especificar con Gherkin](../../especificar-con-gherkin/SKILL.md).
-- [ ] **Diseño aprobado** cuando cambia la UI.
+- [ ] **Diseño aprobado y visible en el issue** cuando cambia la UI: el cuerpo del issue
+      muestra las capturas del diseño aprobado (375, 768 y 1280 px) como imágenes y enlaza el
+      PR donde el humano lo aprobó. Un enlace a un archivo o a un mockup sin las imágenes no
+      cuenta: el humano tiene que poder aceptarlo sin abrir nada. Las imágenes se enlazan
+      fijadas al commit (`https://github.com/<dueño>/<repo>/blob/<sha>/<ruta>.png?raw=true`),
+      no a una rama que puede cambiar. Si el diseño todavía no existe, el issue de UI no
+      está listo: antes va un issue de diseño, cuyo PR lleva las capturas en el cuerpo y
+      se aprueba ahí.
 - [ ] **Tamaño pequeño:** objetivo 100–250 líneas sin tests, 8 archivos o menos, unas 2 horas
       de una persona; techo 400 líneas en total. Si no cabe, se parte según
       [partir y definir tareas](partir-tareas.md).

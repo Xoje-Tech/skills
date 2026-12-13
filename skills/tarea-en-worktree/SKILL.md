@@ -63,7 +63,10 @@ El worker es siempre pi.
    `gh issue view <n>`). Si no hay, y es trabajo de producto, primero los escenarios (regla de
    arriba). Después redactar título, contexto, escenarios cubiertos, criterios de aceptación
    (salen de esos escenarios) y fuera de alcance, mostrarlo y **parar** hasta que el humano lo
-   apruebe. Recién entonces `gh issue create --title "<título>" --body-file <archivo>`.
+   apruebe. Si el issue cambia la UI, el cuerpo lleva las capturas del diseño aprobado como
+   imágenes y el enlace al PR que lo aprobó
+   ([checklist de Ready](../ritmo-de-trabajo/references/checklist-ready.md)); sin diseño
+   aprobado, primero se redacta el issue de diseño. Recién entonces `gh issue create --title "<título>" --body-file <archivo>`.
 2. **Ready.** El issue tiene que estar en `Listo` en el tablero "Trabajo" tras la
    [checklist de Ready](../ritmo-de-trabajo/references/checklist-ready.md); si no, vuelve a la
    sesión de definir.
