@@ -1,6 +1,6 @@
 ---
 name: retrospectiva-epica
-description: Conduce la retrospectiva al cerrar una épica trabajada con workers, sumando a la skill retro el valor de producto contra los escenarios, el vocabulario, la orquestación y el compromiso de aplicar las acciones antes de la siguiente épica. Úsala cuando el humano pide una retrospectiva de una épica o antes de lanzar la orquestación de la épica siguiente.
+description: Conduce la retrospectiva al cerrar una épica trabajada con workers, sumando a la skill retro el valor de producto contra los escenarios, el vocabulario, la orquestación y el compromiso de aplicar las acciones antes de la siguiente épica, y el paso medir con uso real al cerrar cada rebanada. Úsala cuando el humano pide una retrospectiva de una épica, al cerrar una rebanada o antes de lanzar la orquestación de la épica siguiente.
 disable-model-invocation: true
 ---
 
@@ -9,6 +9,23 @@ disable-model-invocation: true
 Una épica cerrada es evidencia para mejorar la siguiente. Esta skill suma a
 [retro](../retro/SKILL.md) lo que pasa en una épica con varios workers; durante la retro
 **no se cambia nada**: se decide qué cambiar y se aplica después.
+
+## Medir al cerrar cada rebanada
+
+Una rebanada ([especificar con Gherkin](../especificar-con-gherkin/SKILL.md)) se cierra con
+este paso, no sólo con sus merges, y antes de planificar la siguiente:
+
+1. **Uso real.** El owner usa el producto para la tarea de la hipótesis (producir un video de
+   verdad, no una demo guiada).
+2. **Registro.** El orquestador anota en la épica el valor medido de la métrica de la
+   hipótesis y cada cosa que bloqueó o frenó al owner: en qué paso y cuánto tiempo costó.
+3. **Decidir** con el owner: la hipótesis se confirma, se ajusta o se descarta. Lo que más
+   bloqueó o frenó define la rebanada siguiente, que sale del backlog y se especifica; si se
+   descarta, el backlog de esa hipótesis se cierra.
+
+Terminado cuando la épica tiene el valor medido, lo que bloqueó o frenó y la decisión, con
+la rebanada siguiente (o el descarte) escrita. La retro completa de abajo queda para el
+cierre de la épica.
 
 ## Pasos
 
@@ -21,7 +38,7 @@ Una épica cerrada es evidencia para mejorar la siguiente. Esta skill suma a
 
    | Lente | Pregunta |
    | --- | --- |
-   | Valor | ¿Los escenarios de [especificar con Gherkin](../especificar-con-gherkin/SKILL.md) se cumplen usando el producto, no sólo los checkboxes? ¿Faltó algún escenario? |
+   | Valor | ¿Los escenarios de [especificar con Gherkin](../especificar-con-gherkin/SKILL.md) se cumplen usando el producto, no sólo los checkboxes? ¿Faltó algún escenario? ¿Cada rebanada se midió con uso real contra su hipótesis? |
    | Vocabulario | ¿Qué término se entendió de dos formas y cuánto costó? ¿Está en el glosario? |
    | Verificación | ¿Qué encontró el humano, el navegador o un verificador que la suite no vio? |
    | Orquestación | ¿Workers o esperas bloqueados, ramas atrasadas, issues cerradas a mano, prompts mal entregados? |

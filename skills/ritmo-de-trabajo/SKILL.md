@@ -21,6 +21,9 @@ worker.
 | Ventana de merge | 15:30–16:00 | Igual que la de la mañana |
 | Definir | 16:00–19:00 | Responder dudas de producto, aprobar diseños, acordar escenarios, partir en issues listos para mañana |
 
+En definir, una épica nueva empieza por su hipótesis y su rebanada mínima, y sólo se parten
+los issues de la rebanada ([especificar con Gherkin](../especificar-con-gherkin/SKILL.md)).
+
 **Al empezar cada sesión**, leer el reloj con [`scripts/ritmo`](scripts/ritmo) (imprime el
 bloque actual y el siguiente; `--bloque` sólo la clave), decir en qué bloque estamos y hacer
 sólo lo que le corresponde. El script es la única fuente de los horarios: `lanzar-worker`

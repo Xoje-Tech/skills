@@ -59,9 +59,10 @@ beats".
 ## Épicas
 
 Una épica cuando hacen falta más de 3 issues, una decisión de diseño (ADR) antes, o tocar
-varios componentes. La épica sólo tiene el objetivo, el orden de las piezas y cuándo se da
-por terminada; nunca lleva código. Se escriben los primeros 1 o 2 issues, no todos: los
-siguientes se definen con lo que enseñan los primeros.
+varios componentes. La épica sólo tiene su hipótesis, su rebanada mínima, el backlog sin
+refinar y cuándo se da por terminada
+([especificar con Gherkin](../../especificar-con-gherkin/SKILL.md)); nunca lleva código. Se
+escriben sólo los issues de la rebanada en curso: los siguientes salen de medirla.
 
 ## Medir
 
