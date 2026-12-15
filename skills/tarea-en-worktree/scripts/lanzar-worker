@@ -18,7 +18,7 @@
 #
 # --issue is required for every launch, maintenance included.
 # --base: ref the new worktree starts from, after `git fetch origin` (default
-#   origin/develop when it exists, else the remote default branch).
+#   the remote default branch, origin/HEAD; repos are trunk-based).
 # Guardrails proof: before launching (and alone with --check-guardrails, to run when the
 #   worker ends) it reads the pin file, kept by the owner outside every repo, one line
 #   `<sha256>  <path>` per pinned file: the guardrails config and the guard extension
@@ -335,12 +335,8 @@ path=$(worktree_path)
 if [ -z "$path" ]; then
   git -C "$repo" fetch -q origin || die 5 "falló git fetch origin en $repo"
   if [ -z "$base" ]; then
-    if git -C "$repo" rev-parse --verify -q refs/remotes/origin/develop >/dev/null; then
-      base=origin/develop
-    else
-      base=$(git -C "$repo" symbolic-ref -q --short refs/remotes/origin/HEAD) ||
-        die 2 "no hay origin/develop ni origin/HEAD en $repo; pasá --base"
-    fi
+    base=$(git -C "$repo" symbolic-ref -q --short refs/remotes/origin/HEAD) ||
+      die 2 "no hay origin/HEAD en $repo; pasá --base"
   fi
   git -C "$repo" rev-parse --verify -q "$base^{commit}" >/dev/null ||
     die 2 "la base no existe en $repo: $base"

@@ -409,12 +409,13 @@ class LanzarWorkerTest(unittest.TestCase):
             **extra,
         }
 
-    def test_base_defaults_to_origin_develop_after_fetch(self) -> None:
+    def test_base_defaults_to_the_remote_default_branch_even_with_develop(self) -> None:
+        # Trunk-based: a leftover origin/develop is never the default base.
         fake = FakeEnv(self, self.new_worktree_state(refs=["origin/main", "origin/develop"]))
         result = fake.run(LANZAR, *lanzar_args(fake))
         self.assertEqual(result.returncode, 0, result.stderr)
         create = self.creates(fake)[0]
-        self.assertEqual(create[create.index("--base-branch") + 1], "origin/develop")
+        self.assertEqual(create[create.index("--base-branch") + 1], "origin/main")
         calls = fake.calls()
         fetch = calls.index(["git", "-C", "/work/repo", "fetch", "-q", "origin"])
         self.assertLess(fetch, calls.index(create))

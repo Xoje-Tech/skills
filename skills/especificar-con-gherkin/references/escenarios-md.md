@@ -17,7 +17,7 @@ SCRIPT=<ruta a esta skill>/scripts/escenarios-md
 "$SCRIPT" --changed | gh issue create --title "..." --body-file -
 ```
 
-- Base por defecto: `origin/develop` si existe; si no, la rama por defecto (`origin/HEAD`).
+- Base por defecto: la rama por defecto del remoto (`origin/HEAD`); los repos son trunk-based.
   Sin ninguna de las dos, `--base` es obligatorio.
 - Sin `--head` lee el worktree, incluidos archivos nuevos sin commitear.
 - Salida 0 si imprimió; 1 si un `.feature` no parsea (nombra archivo y línea); 2 por uso.
