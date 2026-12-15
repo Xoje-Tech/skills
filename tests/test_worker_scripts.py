@@ -1050,28 +1050,32 @@ class HandoffRulesTest(unittest.TestCase):
                 self.assertIn("mktemp -d", text)
                 self.assertIn(":?}", text)
 
-    def test_maintenance_always_needs_an_issue(self) -> None:
-        doc = SCRIPTS.parent.parent / "estandar-proyecto" / "references" / "tarea-desde-issue.md"
-        text = doc.read_text()
-        self.assertNotIn("no\nnecesita issue", text)
-        self.assertIn("también de mantenimiento", text)
-
-    def test_no_doc_lets_maintenance_skip_its_issue(self) -> None:
-        refs = SCRIPTS.parent.parent / "estandar-proyecto" / "references"
-        for name in ["entrega.md", "tarea-desde-issue.md"]:
-            with self.subTest(doc=name):
-                text = " ".join((refs / name).read_text().split())
-                self.assertNotIn("sin issue es mantenimiento", text)
-                self.assertNotIn("no necesita issue", text)
-                self.assertNotIn("no hay trabajo de producto", text)
-
-    def test_every_pr_doc_states_maintenance_needs_its_issue(self) -> None:
-        refs = SCRIPTS.parent.parent / "estandar-proyecto" / "references"
+    def test_every_doc_states_the_two_lanes(self) -> None:
+        # Lean retro 2026-12-15: small low-risk work needs no issue; every worker does.
+        skills = SCRIPTS.parent.parent
+        refs = skills / "estandar-proyecto" / "references"
+        skill = " ".join((SCRIPTS.parent / "SKILL.md").read_text().split())
+        for phrase in ["**Rápido**", "**Completo**", "En duda entre los dos, el completo.",
+                       "**Sin issue no hay worker.**", "## Carril rápido", "**Lean primero.**"]:
+            self.assertIn(phrase, skill)
         entrega = " ".join((refs / "entrega.md").read_text().split())
-        self.assertIn("Todo PR tiene su issue, también el de mantenimiento", entrega)
+        self.assertIn("el PR del carril rápido (sin alto riesgo, cabe en una sesión) no necesita issue", entrega)
+        self.assertNotIn("Todo PR tiene su issue", entrega)
         tarea = " ".join((refs / "tarea-desde-issue.md").read_text().split())
-        self.assertIn("**Sin issue no hay trabajo.**", tarea)
-        self.assertIn("también de mantenimiento", tarea)
+        self.assertIn("**Carril completo: sin issue no hay trabajo.**", tarea)
+        ritmo = " ".join((skills / "ritmo-de-trabajo" / "SKILL.md").read_text().split())
+        self.assertIn("## Objetivo de valor semanal", ritmo)
+        self.assertIn("Vale para el carril completo", ritmo)
+
+    def test_trunk_based_and_operations_runbooks(self) -> None:
+        skills = SCRIPTS.parent.parent
+        std = " ".join((skills / "estandar-proyecto" / "SKILL.md").read_text().split())
+        self.assertIn("trunk-based, sin `develop` ni PRs de sincronización", std)
+        self.assertIn("**Lo operativo vive en el repo.**", std)
+        self.assertNotIn("--base develop", std)
+        estructura = (skills / "estandar-proyecto" / "references" / "estructura.md").read_text()
+        self.assertIn("| `docs/operacion/` |", estructura)
+        self.assertNotIn("origin/develop", (SCRIPTS.parent / "SKILL.md").read_text())
 
     def test_question_lane_replaces_waiting_for_the_human(self) -> None:
         skill = SCRIPTS.parent

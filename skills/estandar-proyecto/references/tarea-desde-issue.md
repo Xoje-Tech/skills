@@ -1,19 +1,23 @@
 # Tarea desde un issue
 
-Cómo un agente lleva trabajo de producto (una funcionalidad, un formulario, una escritura de
-datos) desde el issue hasta el PR que lo cierra. Sin issue no hay trabajo, también de mantenimiento
-(CI, dependencias, docs).
+Cómo un agente lleva trabajo del carril completo de
+[tarea en worktree](../../tarea-en-worktree/SKILL.md) (alto riesgo o más de una sesión) desde
+el issue hasta el PR que lo cierra. Lo chico y sin alto riesgo va por el carril rápido, sin
+issue: rama corta, PR a `main` con qué cambia y por qué, y CI en verde.
 
 ## Reglas
 
-- **Sin issue no hay trabajo.** Si el pedido no coincide con un issue abierto, parar
-  y proponer uno (título, contexto, criterios de aceptación). Crearlo o comentarlo publica:
-  sólo con aprobación del usuario. Push y apertura del PR también son del humano, salvo cuando
-  la tarea la lanzó la skill [tarea en worktree](../../tarea-en-worktree/SKILL.md) con el
-  issue aprobado (paso 7). El merge lo decide el humano; con su aprobación lo ejecuta el orquestador.
+- **Carril completo: sin issue no hay trabajo.** Si un pedido de alto riesgo o de más de una
+  sesión no coincide con un issue abierto, parar y proponer uno (título, contexto, resultado
+  de valor, criterios de aceptación). Crearlo o comentarlo publica: sólo con aprobación del
+  usuario. Push y apertura del PR también son del humano, salvo cuando la tarea la lanzó la
+  skill [tarea en worktree](../../tarea-en-worktree/SKILL.md) con el issue aprobado (paso 7).
+  El merge lo decide el humano; con su aprobación lo ejecuta el orquestador.
 - El issue es la fuente del alcance: lo que no está en sus criterios de aceptación no entra sin
   confirmación. Si el usuario corrige el alcance en la conversación, proponer actualizar el
   issue para que no quede desalineado.
+- **Lo mínimo primero.** Los criterios piden la versión mínima que entrega el valor; el
+  hardening extra entra cuando un fallo real lo pide, en su propio issue.
 - **Contrato completo antes de implementar.** Si el issue define o cambia un contrato (formato
   de archivo, esquema, API, CLI), el contrato entero (campos, versiones, errores y ejemplos)
   queda escrito y aprobado en el issue o en un ADR antes del primer test. Si falta, parar y
@@ -31,11 +35,12 @@ datos) desde el issue hasta el PR que lo cierra. Sin issue no hay trabajo, tambi
 1. Leer el issue (`gh issue view <n>`, con sus comentarios) y citar sus criterios de
    aceptación. Confirmar el alcance con el usuario si hay ambigüedad. Comprobar que el
    contrato y las amenazas están escritos si el cambio los necesita (reglas de arriba).
-2. Crear la rama `tipo/<n>-slug` desde la rama principal actualizada.
+2. Crear la rama `tipo/<n>-slug` desde `main` actualizada.
 3. Si el cambio toca datos, ubicar su regla de acceso y sus tests; correrlos.
 4. Por capa: test que falla, implementación mínima, test que pasa.
 5. Correr el comando de verificación completo del proyecto (el mismo que CI).
-6. Actualizar en el mismo PR la documentación que cambió (modelo de dominio, ADR, `AGENTS.md`).
+6. Actualizar en el mismo PR la documentación que cambió (modelo de dominio, ADR, `AGENTS.md`,
+   runbooks de `docs/operacion/`).
 7. Proponer el PR con `Closes #<n>`, la evidencia de cada criterio de aceptación y lo que quedó
    fuera. Push y apertura los decide el humano. Excepción: si la tarea la lanzó la skill
    [tarea en worktree](../../tarea-en-worktree/SKILL.md) con el issue aprobado, el worker
