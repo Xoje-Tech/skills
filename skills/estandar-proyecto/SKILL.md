@@ -48,7 +48,8 @@ proyecto en un ADR.
 - **Lean: valor primero.** Cada cambio entrega lo mínimo que se puede usar; la robustez extra
   entra cuando un fallo o un uso real la pide. La ceremonia (issue, worker, escenarios,
   mockup) crece con el riesgo, no por defecto
-  ([tarea en worktree](../tarea-en-worktree/SKILL.md)).
+  ([tarea en worktree](../tarea-en-worktree/SKILL.md)). El mapa de principios Lean y
+  desperdicios: [trabajo Lean](../trabajo-lean/SKILL.md).
 - **Lo operativo vive en el repo.** Cómo se accede, se despliega, se vuelve atrás y se
   diagnostica el proyecto está en `docs/operacion/` ([estructura](references/estructura.md)),
   nunca sólo en la memoria de un agente o de una persona. Si algo operativo se pregunta dos

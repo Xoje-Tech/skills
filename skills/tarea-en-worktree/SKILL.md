@@ -31,7 +31,7 @@ En el carril completo el worker es siempre pi; en el rápido no hay worker.
 
 - **Lean primero.** La primera versión es la mínima que se puede usar de punta a punta. La
   robustez extra (hardening, casos raros, automatización) entra cuando un fallo real o un uso
-  real la pide, no por si acaso.
+  real la pide, no por si acaso. Marco completo: [trabajo Lean](../trabajo-lean/SKILL.md).
 - **Un issue = un worktree = una rama = un PR.** Si el alcance pide dos PRs, son dos issues.
 - **Sólo lo que piden los criterios de aceptación.** Nada de funcionalidad, refactor ni mejora
   que el issue no pida, aunque parezca útil o pequeña. Ver "Fuera del alcance" en Worker.
