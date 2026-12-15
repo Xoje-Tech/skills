@@ -21,6 +21,7 @@
 | `docs/domain/` | Reglas de negocio del modelo, si hay dominio. |
 | `docs/product/` | Visión, `glosario.md` y una capacidad por `features/<capacidad>.feature` en Gherkin, si hay producto. Cómo escribirlas y acordarlas: skill `especificar-con-gherkin`. |
 | `docs/config.md` | Variables de entorno, puertos, usuarios de demo. Nunca valores secretos. |
+| `docs/operacion/` | Runbooks del proyecto que corre en algún lado, uno por tarea y con comandos para copiar y pegar: `acceso.md` (cómo entrar a cada máquina: red, host, usuario, dónde está la clave), `deploy.md` (manual y automático), `rollback.md`, `secretos.md` (nombres, ubicación y rotación, nunca valores), `servicios.md` (qué corre, puertos, units y volúmenes) y `diagnostico.md` (síntoma → qué mirar). Un cambio que altera la operación actualiza su runbook en el mismo PR. |
 | `docs/skills.md`, `docs/mcp.md` | Política de fuentes de skills y servidores MCP con sus permisos. |
 | `docs/releases.md` | Configuración de release-please y qué publica cada release ([versionado](entrega.md#versionado)). |
 
@@ -28,8 +29,9 @@
 
 El backlog son los **issues de GitHub**, no un archivo: cada pedido o bug es un issue con
 criterios de aceptación, creado desde los formularios de `.github/ISSUE_TEMPLATE/`. El orden lo
-da un milestone o un GitHub Project; tipo y área, las labels. El trabajo de producto arranca
-desde un issue: [tarea desde issue](tarea-desde-issue.md). En un repo público los issues son
+da un milestone o un GitHub Project; tipo y área, las labels. El trabajo del carril completo
+arranca desde un issue ([tarea desde issue](tarea-desde-issue.md)); el del carril rápido, desde
+un PR. Un follow-up sin fallo real detrás no es un issue: se anota en el PR. En un repo público los issues son
 públicos: nada de datos de clientes ni información sensible en ellos.
 
 ## Fronteras

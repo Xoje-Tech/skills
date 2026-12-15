@@ -251,12 +251,12 @@ class EscenariosMdTest(unittest.TestCase):
         self.assert_ok(proc, expected)
         self.assertEqual(git(self.repo, "status", "--porcelain"), "")
 
-    def test_default_base_prefers_origin_develop(self) -> None:
+    def test_default_base_ignores_a_leftover_origin_develop(self) -> None:
         git(self.repo, "update-ref", "refs/remotes/origin/develop", "HEAD")
         git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
         git(self.repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
         proc = self.run_tool("--changed", f"{FEATURES}/checkout.feature")
-        self.assert_ok(proc, header("origin/develop", self.base_sha) + CHECKOUT)
+        self.assert_ok(proc, header("origin/main", self.base_sha) + CHECKOUT)
 
     def test_default_base_falls_back_to_the_default_branch(self) -> None:
         git(self.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -269,7 +269,7 @@ class EscenariosMdTest(unittest.TestCase):
         self.assertEqual(proc.stdout, "")
         self.assertEqual(
             proc.stderr,
-            "escenarios-md: no base ref: neither origin/develop nor origin/HEAD exists; pass --base\n",
+            "escenarios-md: no base ref: origin/HEAD does not exist; pass --base\n",
         )
         self.assertEqual(proc.returncode, 2)
 

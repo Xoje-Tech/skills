@@ -1,14 +1,22 @@
 ---
 name: tarea-en-worktree
-description: Flujo por defecto para cualquier tarea en Orca. El orquestador (la sesión actual) toma o redacta un issue de GitHub, pide aprobación humana para crearlo, lanza sólo issues listos en un worktree de Orca con pi como worker y mergea según el nivel de riesgo; pi resuelve el issue, abre el PR y lo cuida hasta que queda listo para merge. Úsala al recibir cualquier tarea en un repo gestionado con Orca, al lanzar un worker sobre un issue o al trabajar como ese worker.
+description: Flujo por defecto para cualquier tarea en Orca, con dos carriles. El carril rápido (lo chico y sin alto riesgo) lo hace el orquestador inline con un PR directo a main, sin issue ni worker. El carril completo (alto riesgo o más de una sesión) va con un issue aprobado, un worktree de Orca con pi como worker y merge según el nivel de riesgo. Úsala al recibir cualquier tarea en un repo gestionado con Orca, al elegir el carril, al lanzar un worker sobre un issue o al trabajar como ese worker.
 ---
 
 # Tarea en worktree
 
-Toda tarea sigue el mismo camino: **issue listo → worktree de Orca → pi resuelve → PR
-listo para merge → merge según su nivel de riesgo → el orquestador limpia**. Cuándo se lanza,
-cuándo se mergea y quién decide cada duda lo fija [ritmo de trabajo](../ritmo-de-trabajo/SKILL.md). El trabajo queda declarado en el issue, aislado en
-su rama y revisable en su PR.
+Primero lo mínimo que entrega valor; la ceremonia crece sólo con el riesgo. Cada tarea va por
+uno de dos carriles:
+
+| Carril | Cuándo | Camino |
+| --- | --- | --- |
+| **Rápido** | Ningún ítem de alto riesgo y cabe en una sesión: UI, docs, fixes, tests, mantenimiento, una rebanada de producto chica | El orquestador lo hace inline en una rama corta → PR directo a `main` con qué cambia y por qué → CI en verde → merge según su nivel de riesgo. Sin issue, sin worker, sin escenarios ni mockup previos |
+| **Completo** | Algún ítem de alto riesgo (datos que no se reconstruyen, seguridad, contratos que otros consumen, CI o despliegue, concurrencia) o trabajo de más de una sesión | **issue listo → worktree de Orca → pi resuelve → PR listo para merge → merge según su nivel de riesgo → el orquestador limpia** |
+
+En duda entre los dos, el completo. Cuándo se lanza, cuándo se mergea y quién decide cada
+duda lo fija [ritmo de trabajo](../ritmo-de-trabajo/SKILL.md). El resto de esta skill describe
+el carril completo: su trabajo queda declarado en el issue, aislado en su rama y revisable en
+su PR.
 
 ## Roles
 
@@ -17,21 +25,24 @@ su rama y revisable en su PR.
 | Orquestador | La sesión actual | Encuentra o redacta el issue, pide su aprobación, lanza el worker sobre issues listos, decide las dudas técnicas, sigue el PR, mergea según el nivel y borra el worktree | Implementar la tarea, mergear un PR de nivel medio o alto sin el humano |
 | Worker | pi, en un worktree de Orca | Resuelve el issue, abre el PR, lo mantiene en verde y responde la revisión | Ampliar el alcance por su cuenta, mergear |
 
-El worker es siempre pi.
+En el carril completo el worker es siempre pi; en el rápido no hay worker.
 
 ## Reglas
 
+- **Lean primero.** La primera versión es la mínima que se puede usar de punta a punta. La
+  robustez extra (hardening, casos raros, automatización) entra cuando un fallo real o un uso
+  real la pide, no por si acaso.
 - **Un issue = un worktree = una rama = un PR.** Si el alcance pide dos PRs, son dos issues.
 - **Sólo lo que piden los criterios de aceptación.** Nada de funcionalidad, refactor ni mejora
   que el issue no pida, aunque parezca útil o pequeña. Ver "Fuera del alcance" en Worker.
-- **Sin escenarios acordados no hay issue de producto.** Una épica o un issue que cambia lo que
-  el usuario puede hacer se define antes con la skill
-  [especificar con Gherkin](../especificar-con-gherkin/SKILL.md): glosario y escenarios
-  `@acordado`. El issue cita los escenarios que cubre.
+- **Escenarios sólo ante una duda real.** Un issue de producto lleva su resultado de valor y
+  2 o 3 criterios comprobables. Escenarios Gherkin `@acordado`
+  ([especificar con Gherkin](../especificar-con-gherkin/SKILL.md)) sólo cuando el
+  comportamiento o un término admite dos lecturas, o en una épica de varias rebanadas.
 - **Ante un término ambiguo, preguntar.** Si una palabra del pedido admite dos lecturas, parar
   y preguntar al humano antes de proponer; la respuesta va al glosario.
-- **Sin issue aprobado no hay trabajo**, tampoco de mantenimiento (CI, dependencias, docs):
-  todo lanzamiento lleva su issue y `lanzar-worker` exige `--issue` sin excepción, como en
+- **Sin issue no hay worker.** El carril rápido no necesita issue; todo lanzamiento de worker
+  lleva el suyo y `lanzar-worker` exige `--issue` sin excepción, como en
   [tarea desde issue](../estandar-proyecto/references/tarea-desde-issue.md).
 - **Cambios en aprobaciones o firmas: primero el flujo normal.** Antes de pedirle a un
   worker que cambie cuándo vence una aprobación o qué cubre, el orquestador escribe la
@@ -64,16 +75,27 @@ El worker es siempre pi.
   `orchestration`).
 - Las reglas del proyecto (`AGENTS.md`) ganan sobre este flujo.
 
+## Carril rápido
+
+1. Elegir el carril con la tabla de arriba y decirlo en una línea ("carril rápido: docs, sin
+   alto riesgo").
+2. Rama corta desde `main` actualizada, test que falla primero cuando el cambio tiene
+   comportamiento comprobable, la verificación completa del proyecto en verde.
+3. PR a `main` con qué cambia, por qué (el valor) y la evidencia; si el pedido salió de un
+   issue existente, `Closes #n`. Push y PR siguen siendo decisión del humano salvo que los
+   haya autorizado para la tarea.
+4. Merge según [nivel de riesgo](../ritmo-de-trabajo/SKILL.md#merge-por-riesgo). Si en el
+   camino aparece un ítem de alto riesgo, parar y pasar al carril completo.
+
 ## Orquestador
 
 1. **Issue.** Buscar uno abierto que cubra el pedido (`gh issue list --search "<palabras>"`,
-   `gh issue view <n>`). Si no hay, y es trabajo de producto, primero los escenarios (regla de
-   arriba). Después redactar título, contexto, escenarios cubiertos, criterios de aceptación
-   (salen de esos escenarios) y fuera de alcance, mostrarlo y **parar** hasta que el humano lo
-   apruebe. Si el issue cambia la UI, el cuerpo lleva las capturas del diseño aprobado como
-   imágenes y el enlace al PR que lo aprobó
-   ([checklist de Ready](../ritmo-de-trabajo/references/checklist-ready.md)); sin diseño
-   aprobado, primero se redacta el issue de diseño. Recién entonces `gh issue create --title "<título>" --body-file <archivo>`.
+   `gh issue view <n>`). Si no hay, redactar título, contexto, resultado de valor, criterios
+   de aceptación y fuera de alcance (con escenarios sólo si la regla de arriba los pide),
+   mostrarlo y **parar** hasta que el humano lo apruebe. Si el issue cambia la UI con una
+   pantalla nueva compleja, el cuerpo lleva las capturas del diseño acordado
+   ([checklist de Ready](../ritmo-de-trabajo/references/checklist-ready.md)); una pantalla
+   chica o un ajuste se construye directo. Recién entonces `gh issue create --title "<título>" --body-file <archivo>`.
 2. **Ready.** El issue tiene que estar en `Listo` en el tablero "Trabajo" tras la
    [checklist de Ready](../ritmo-de-trabajo/references/checklist-ready.md); si no, vuelve a la
    sesión de definir.
@@ -100,9 +122,9 @@ El worker es siempre pi.
    extensión, el dueño la copia y regenera su línea con `shasum -a 256`.
 
    Con un worktree nuevo hace `git fetch origin` y lo crea desde `--base <ref>` (por defecto
-   `origin/develop` si existe, si no la rama por defecto del remoto) con
-   `orca worktree create --base-branch`: la rama de integración trae la config del proyecto
-   que el worker necesita.
+   la rama por defecto del remoto, `origin/HEAD`) con `orca worktree create --base-branch`:
+   los repos trabajan trunk-based sobre `main`, que trae la config del proyecto que el
+   worker necesita.
 
    El traspaso nombra las skills cuyo criterio de terminado aplica (por ejemplo
    `disenar-interfaz-web` si el cambio toca UI o diseño): con esa lista se contrasta el

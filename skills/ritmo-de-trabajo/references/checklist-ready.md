@@ -12,9 +12,12 @@ Un issue pasa a `Etapa = Listo` sólo con todos los puntos hechos. Uno que no ap
       acordada en definir: primero lo que necesita la rebanada actual, después lo que más
       desbloquea.
 - [ ] **Alcance y fuera de alcance** escritos.
-- [ ] **Escenarios acordados** cuando cambia el comportamiento, citados y mostrados con
-      `escenarios-md` de [especificar con Gherkin](../../especificar-con-gherkin/SKILL.md).
-- [ ] **Diseño aprobado y visible en el issue** cuando cambia la UI: el cuerpo del issue
+- [ ] **Escenarios acordados** cuando el comportamiento o un término admite dos lecturas,
+      citados y mostrados con `escenarios-md` de
+      [especificar con Gherkin](../../especificar-con-gherkin/SKILL.md); si no, alcanza con
+      los criterios de aceptación.
+- [ ] **Diseño aprobado y visible en el issue** cuando el issue agrega una pantalla nueva
+      compleja (un ajuste o una pantalla chica se construye directo y se revisa en el PR): el cuerpo del issue
       muestra las capturas del diseño aprobado (375, 768 y 1280 px) como imágenes y enlaza el
       PR donde el humano lo aprobó. Un enlace a un archivo o a un mockup sin las imágenes no
       cuenta: el humano tiene que poder aceptarlo sin abrir nada. Las imágenes se enlazan

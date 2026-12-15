@@ -1,6 +1,6 @@
 ---
 name: especificar-con-gherkin
-description: Especifica el comportamiento de un producto en Gherkin antes de crear issues o escribir código; cada épica parte de una hipótesis falsable y su rebanada vertical mínima, con escenarios de operación, glosario y escenarios acordados con el humano que después se vuelven pruebas de aceptación ejecutables. Úsala al definir una épica, una capacidad o un issue de producto, cuando un término admite dos lecturas, o al convertir un escenario acordado en un test de aceptación.
+description: Especifica en Gherkin el comportamiento de un producto cuando hay una duda real (un término o un comportamiento que admite dos lecturas) o una épica de varias rebanadas; lo chico se define con su resultado de valor y 2 o 3 criterios, sin escenarios. Cada épica parte de una hipótesis falsable y su rebanada vertical mínima, con escenarios de operación, glosario y escenarios acordados con el humano que después se vuelven pruebas de aceptación ejecutables. Úsala al definir una épica, una capacidad o un issue de producto, cuando un término admite dos lecturas, o al convertir un escenario acordado en un test de aceptación.
 ---
 
 # Especificar con Gherkin

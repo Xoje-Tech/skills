@@ -1,6 +1,6 @@
 ---
 name: ritmo-de-trabajo
-description: Ciclo diario de trabajo con workers de IA - bloques horarios (daily, ventanas de merge, desarrollo, definir), Definition of Ready, carril de dudas, merge por nivel de riesgo, cola de revisión y reporte diario. Úsala al empezar una sesión de orquestador, antes de lanzar un worker o mergear, al planificar el día siguiente o al escribir el reporte diario.
+description: Ciclo diario de trabajo con workers de IA - objetivo de valor semanal, bloques horarios (daily, ventanas de merge, desarrollo, definir), Definition of Ready del carril completo, carril de dudas, merge por nivel de riesgo, cola de revisión y reporte diario. Úsala al empezar una sesión de orquestador, antes de lanzar un worker o mergear, al planificar el día siguiente o al escribir el reporte diario.
 ---
 
 # Ritmo de trabajo
@@ -10,6 +10,14 @@ planifica sólo el día siguiente. La semana tiene 6 días de trabajo iguales y 
 de descanso. El orquestador aplica esta skill junto con
 [tarea en worktree](../tarea-en-worktree/SKILL.md), que define cómo se lanza y se cuida cada
 worker.
+
+## Objetivo de valor semanal
+
+Cada semana arranca con **un objetivo de valor**: una frase con lo que el owner va a poder
+hacer al final de la semana que hoy no puede ("el viernes veo en Inicio los vídeos que esperan
+mi aprobación"), y la lista corta (3 a 5 cosas) que lo entrega. Lo que no sirve a ese objetivo
+espera, salvo un fallo real en producción. El hardening que no pidió un fallo real va a una
+lista de parking, no al trabajo de la semana. La daily dice cuánto falta para el objetivo.
 
 ## Bloques (Europe/Madrid)
 
@@ -42,7 +50,8 @@ mismo que muestra la barra de Gentle Shell. Sin dato de los últimos 10 minutos 
 
 ## Definition of Ready
 
-Ningún issue se lanza sin estar **listo**: el ítem del tablero "Trabajo" tiene
+Vale para el carril completo de [tarea en worktree](../tarea-en-worktree/SKILL.md); el carril
+rápido no tiene issue ni tablero. Ningún issue se lanza sin estar **listo**: el ítem del tablero "Trabajo" tiene
 `Etapa = Listo`. El trabajo que no está listo vive como borrador en el tablero; aprobarlo en
 la sesión de definir lo convierte en issue del repo correcto con `Etapa = Listo`. Antes de
 marcarlo, recorrer la [checklist de Ready](references/checklist-ready.md) punto por punto.
@@ -99,7 +108,7 @@ Una duda nunca deja a un worker esperando al humano:
 
 | Nivel | Qué cambia | Quién mergea |
 | --- | --- | --- |
-| Bajo | Docs, tests, sin ítem de alto riesgo, CI verde, issue aprobado | El orquestador, sin esperar; lo lista en el reporte diario |
+| Bajo | Docs, tests, sin ítem de alto riesgo, CI verde (carril rápido o issue aprobado) | El orquestador, sin esperar; lo lista en el reporte diario |
 | Medio | UI visible, cambios de comportamiento, contratos | El humano, en una ventana de merge |
 | Alto | Seguridad, firmas o aprobaciones, despliegue, datos | Verificación independiente y decisión del humano |
 
