@@ -9,7 +9,8 @@ El día se trabaja en bloques fijos y el horizonte es **día a día**: la sesió
 planifica sólo el día siguiente. La semana tiene 6 días de trabajo iguales y el **jueves** es
 de descanso. El orquestador aplica esta skill junto con
 [tarea en worktree](../tarea-en-worktree/SKILL.md), que define cómo se lanza y se cuida cada
-worker.
+worker. Cada práctica de esta skill cumple un principio Lean; el mapa y cómo agregar o quitar
+una está en [trabajo Lean](../trabajo-lean/SKILL.md).
 
 ## Objetivo de valor semanal
 
