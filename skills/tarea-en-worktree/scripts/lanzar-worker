@@ -371,6 +371,8 @@ done
 
 mkdir -p "$worker_tmp" || die 2 "no se pudo crear el TMPDIR del worker: $worker_tmp"
 pi_line="env TMPDIR=$worker_tmp PYTHONDONTWRITEBYTECODE=1 UV_NO_SYNC=1 pi @$handoff"
+# Protected paths the handoff authorizes (orca-worker-rules reads it from pi's environment).
+[ -n "${ORCA_PROTECTED_OK:-}" ] && pi_line="env ORCA_PROTECTED_OK=$(printf %q "$ORCA_PROTECTED_OK") ${pi_line#env }"
 orca_json terminal send --terminal "$handle" --text "$pi_line" --enter >/dev/null
 echo "enviado a $handle: $pi_line"
 

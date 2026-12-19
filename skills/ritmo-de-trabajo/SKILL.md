@@ -107,13 +107,10 @@ Una duda nunca deja a un worker esperando al humano:
 
 ## Merge por riesgo
 
-| Nivel | Qué cambia | Quién mergea |
-| --- | --- | --- |
-| Bajo | Docs, tests, sin ítem de alto riesgo, CI verde (carril rápido o issue aprobado) | El orquestador, sin esperar; lo lista en el reporte diario |
-| Medio | UI visible, cambios de comportamiento, contratos | El humano, en una ventana de merge |
-| Alto | Seguridad, firmas o aprobaciones, despliegue, datos | Verificación independiente y decisión del humano |
-
-En duda entre dos niveles, el más alto.
+Quién mergea cada PR lo decide la
+[regla de merge](../estandar-proyecto/references/entrega.md#regla-de-merge) (autor primero,
+riesgo después); este ritmo sólo fija cuándo: el orquestador mergea lo suyo en cualquier
+bloque y el humano revisa lo que le toca en las ventanas de merge.
 
 ## Cola de revisión
 
@@ -139,6 +136,7 @@ Terminado significa, cada punto hecho o bloqueado con motivo:
   en el issue.
 - Cada lanzamiento sin preguntar fue el primero de `Listo` por `Prioridad` que podía empezar.
 - Cada duda está decidida y anotada (técnica) o etiquetada `duda-producto` (producto).
-- Cada merge del orquestador es de nivel bajo y figura en el reporte diario.
+- Cada merge del orquestador es de nivel bajo, de un autor de confianza y figura en el
+  reporte diario.
 - El reporte diario está en el chat y en el vault.
 - Cada pregunta al owner fue una sola decisión, en lenguaje simple y con ejemplo.

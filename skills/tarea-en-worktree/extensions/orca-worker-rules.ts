@@ -16,7 +16,18 @@
 //   - rm, rmdir, unlink, shred and find -delete / -exec rm on a path outside the worktree
 //     and the session TMPDIR, or on a path it cannot resolve (removing a symlink inside
 //     the worktree is fine; following it outside is not);
-//   - a shell that reads its script from stdin (pipe, here-string, heredoc, -s).
+//   - a shell that reads its script from stdin (pipe, here-string, heredoc, -s);
+//   - gh pr merge of a PR whose author is not trusted (the logged-in gh user and
+//     ORCA_TRUSTED_AUTHORS), merging through gh api, and gh aliases or unknown gh commands;
+//   - writing, moving or deleting a protected path (acceptance tests, checks, CI; default
+//     PROTECTED below, or ORCA_PROTECTED_PATHS) through the edit/write tools, redirections,
+//     mv, cp, ln, install, rsync, tee, sed -i/perl -i, truncate, dd of= or a deleter, unless
+//     ORCA_PROTECTED_OK (set in pi's environment at launch, not by the command) names it.
+//     Paths are compared case-insensitively after resolving ./, .. and symlinks.
+//     Not covered for protected paths (outside #67's attack list): git rm/mv/checkout/restore/
+//     apply, patch, touch, chmod, find -delete, archive extraction, a merge mutation read
+//     from a file (gh api --input, -F query=@f), merge queue, encoded URLs, curl with a gh
+//     token, and an empty ORCA_PROTECTED_PATHS set at launch (turns protection off).
 // It understands lists and pipelines, compound statements (if/for/while/{ }/functions,
 // whose bodies are checked where they are written), aliases, sh/bash -c, eval, source,
 // command prefixes and runners (sudo, doas, env -S/-C, nice, timeout, stdbuf, ionice,
@@ -32,9 +43,10 @@
 // backslash-newline continuations, symlink/.. paths and links made in the same command,
 // git --attr-source and aliases written to a config file, VIRTUAL_ENV, PIP_CONFIG_FILE,
 // npm options with values before the subcommand. An error inside the guard blocks.
+import { execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 const NAME = "orca-worker-rules";
 const HINT = "Regla de la casa de los workers de Orca (AGENTS.md del repo y skill tarea-en-worktree); si de verdad hace falta, pedíselo al orquestador.";
@@ -47,6 +59,10 @@ const RESERVED = new Set(["if", "then", "else", "elif", "fi", "do", "done", "whi
 const UNRESOLVED = "$(\u0000)";
 const MAX_DEPTH = 8;
 const MAX_BRACE = 256;
+// Paths that decide what passes, relative to the worktree, lowercase: a trailing / is a directory.
+const PROTECTED = [".github/", "tests/acceptance/", "features/", "scripts/check_"];
+const GH_COMMANDS = new Set(["api", "attestation", "auth", "browse", "cache", "codespace", "completion", "config", "extension", "gist", "gpg-key", "help", "issue", "label", "org", "pr", "project", "release", "repo", "ruleset", "run", "search", "secret", "ssh-key", "status", "variable", "workflow", "alias", "version"]);
+const WRITE_TOOLS = new Set(["edit", "write"]);
 
 // Prefixes that run the rest of the words as a command: short options and long options
 // that take a separate value.
@@ -83,6 +99,8 @@ class Blocked extends Error {}
 // own subshell, so a cd or assignment there does not reach the next command.
 const OPEN: Segment = [], CLOSE: Segment = [];
 const FORKED = new WeakSet<Segment>();
+// Output redirection targets (`> file`, `>> file`) of each segment.
+const REDIRS = new WeakMap<Segment, Word[]>();
 
 function deny(msg: string): never { throw new Blocked(msg); }
 
@@ -118,15 +136,20 @@ interface Heredoc { delim: string; quoted: boolean; strip: boolean }
 
 function tokenize(s: string): Parsed {
 	const segments: Segment[] = [], subs: string[] = [], heredocs: Heredoc[] = [];
-	let seg: Segment = [], word = "", inWord = false, skipNext = false, piped = false, i = 0;
+	let seg: Segment = [], word = "", inWord = false, skipNext = false, redirOut = false, piped = false, i = 0;
+	let redirs: Word[] = [];
 	const endWord = () => {
-		if (inWord) { if (skipNext) skipNext = false; else seg.push(word); }
+		if (inWord) {
+			if (skipNext) { skipNext = false; if (redirOut) redirs.push(word); }
+			else seg.push(word);
+		}
 		word = ""; inWord = false;
 	};
 	const endSeg = (forked = false) => {
 		endWord(); skipNext = false;
-		if (seg.length) { if (forked || piped) FORKED.add(seg); segments.push(seg); piped = false; }
-		seg = [];
+		if (redirs.length) REDIRS.set(seg, redirs);
+		if (seg.length || redirs.length) { if (forked || piped) FORKED.add(seg); segments.push(seg); piped = false; }
+		seg = []; redirs = [];
 	};
 	// Heredoc bodies are data: skipped, except for the $(...) an unquoted one expands.
 	const readHeredocs = () => {
@@ -191,7 +214,8 @@ function tokenize(s: string): Parsed {
 		}
 		if (ch === ">" || ch === "<") {
 			if (inWord && /^\d+$/.test(word)) { word = ""; inWord = false; } else endWord();
-			while (s[i + 1] === ">" || s[i + 1] === "<" || s[i + 1] === "&") i++;
+			redirOut = ch === ">" || s[i + 1] === ">";
+			while (s[i + 1] === ">" || s[i + 1] === "<" || s[i + 1] === "&" || (s[i] === ">" && s[i + 1] === "|")) i++;
 			// `>&2`, `2>&1`, `<&-` duplicate or close a descriptor and take no file word.
 			if (s[i] === "&" && s[i + 1] !== undefined && /[\d-]/.test(s[i + 1])) { i++; while (/\d/.test(s[i + 1] ?? "")) i++; i++; continue; }
 			skipNext = true; i++; continue;
@@ -381,6 +405,94 @@ function checkDelete(raw: Word, st: State, ctx: Ctx, what: string, followLast = 
 	if (!ctx.roots.some((r) => under(p, r, orEqual, followLast))) {
 		deny(`${what} de ${resolve(p)}: está fuera del worktree (${ctx.worktree}) y de $TMPDIR`);
 	}
+}
+
+function listEnv(name: string, fallback: string[]): string[] {
+	const v = process.env[name];
+	return v === undefined ? fallback : v.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+}
+
+/** Blocks a write to a protected path; `raw` is a shell word, or a literal path when st is given as literal. */
+function checkProtected(v: string | null, cwd: string | null, ctx: Ctx, what: string): void {
+	if (v === null || v.includes("\u0000")) deny(`${what}: no se puede resolver la ruta; usá rutas literales`);
+	if (v === "" || /^\/dev\//.test(v)) return;
+	const glob = v.search(/[*?[]/);
+	// With a glob, check its directory and match the globbed component against protected names.
+	const cut = glob >= 0 ? v.lastIndexOf("/", glob) + 1 : v.length;
+	const path = glob >= 0 ? v.slice(0, cut) || "." : v;
+	const pattern = glob >= 0 ? new RegExp("^" + v.slice(cut).split("/")[0].replace(/[.+^${}()|\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$", "i") : null;
+	if (!isAbsolute(path) && cwd === null) deny(`${what}: no se puede resolver la ruta ${v} (cd a un directorio desconocido)`);
+	const abs = isAbsolute(path) ? path : `${cwd as string}/${path}`;
+	const rels = [relative(resolve(ctx.worktree), resolve(abs)), relative(real(resolve(ctx.worktree)), physical(abs, true))];
+	const allowed = listEnv("ORCA_PROTECTED_OK", []);
+	for (const r of rels) {
+		if (r.startsWith("..") || isAbsolute(r)) continue;
+		const rel = r.split(sep).join("/").toLowerCase();
+		const dirPrefix = rel === "" ? "" : rel + "/";
+		const hit = listEnv("ORCA_PROTECTED_PATHS", PROTECTED).find((p) => {
+			if (pattern !== null) {
+				if (rel.startsWith(p)) return true;
+				if (!p.startsWith(dirPrefix)) return false;
+				const next = p.slice(dirPrefix.length).split("/")[0];
+				// A prefix entry like scripts/check_ matches any name that starts with it.
+				return pattern.test(next) || (!p.endsWith("/") && p.slice(dirPrefix.length) === next && pattern.test(next + "x"));
+			}
+			return rel.startsWith(p) || rel === p.replace(/\/$/, "") || (rel !== "" && p.startsWith(rel + "/"));
+		});
+		if (hit === undefined) continue;
+		if (allowed.some((a) => rel === a.replace(/\/$/, "") || rel.startsWith(a.endsWith("/") ? a : a + "/"))) continue;
+		deny(`${what} de ${r}: es una ruta protegida (${hit}: tests de aceptación, checks o CI); sólo se toca con autorización en el traspaso (ORCA_PROTECTED_OK)`);
+	}
+}
+
+function protectWord(raw: Word, st: State, ctx: Ctx, what: string): void {
+	checkProtected(expand(raw, st, ctx), st.cwd, ctx, what);
+}
+
+function ghMerge(args: Word[], repo: string | undefined, st: State): void {
+	const { rest } = options(args, new Set(["-t", "--subject", "-b", "--body", "-F", "--body-file", "--match-head-commit", "-A", "--author-email"]));
+	const sel = rest[0];
+	for (const name of ["GH_REPO", "GH_HOST"]) if (st.vars.has(name)) deny(`gh pr merge con ${name} en el comando: el guard no puede leer el autor de ese PR; mergealo a mano`);
+	if (sel?.includes("\u0000") || repo?.includes("\u0000")) deny("gh pr merge: no se puede resolver el PR");
+	const gh = (a: string[]) => execFileSync("gh", a, { cwd: st.cwd ?? undefined, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"] }).trim();
+	let author: string, user: string;
+	try {
+		author = gh(["pr", "view", ...(sel ? [sel] : []), ...(repo ? ["-R", repo] : []), "--json", "author", "--jq", ".author.login"]);
+		user = gh(["api", "user", "--jq", ".login"]);
+	} catch { deny("gh pr merge: no se pudo leer el autor del PR; mergealo a mano"); }
+	const trusted = new Set([user, ...listEnv("ORCA_TRUSTED_AUTHORS", [])].map((x) => x.toLowerCase()).filter(Boolean));
+	if (!author || !trusted.has(author.toLowerCase())) deny(`gh pr merge de un PR cuyo autor (${author || "desconocido"}) no es de confianza: lo mergea el dueño (regla de merge de estandar-proyecto/references/entrega.md)`);
+}
+
+function ghCheck(args: Word[], st: State): void {
+	const { flags, rest } = options(args, new Set(["-R", "--repo", "--hostname"]));
+	if (rest[0]?.includes("\u0000") || (rest[0] === "repo" && (rest[1] === "clone" || rest[1]?.includes("\u0000")))) deny("gh repo clone: no clones otro repo; leelo por su ruta");
+	if (rest[0] === undefined) return;
+	if (!GH_COMMANDS.has(rest[0])) deny(`gh ${rest[0]}: alias o extensión de gh que el guard no puede revisar`);
+	if (rest[0] === "alias" && (rest[1] === "set" || rest[1] === "import")) deny("gh alias set: no se definen alias de gh para saltarse las reglas");
+	if (rest[0] === "api" && args.some((a) => /\/pulls\/[^/]+\/merge\b|mergePullRequest|enablePullRequestAutoMerge|\u0000/i.test(a))) deny("gh api para mergear un PR (o con argumentos que no se pueden resolver): usá gh pr merge");
+	if (rest[0] === "pr" && rest[1] === "merge") ghMerge(rest.slice(2), flags.get("-R") ?? flags.get("--repo"), st);
+}
+
+/** Writes of mv, cp, ln, install, rsync, tee, sed/perl -i, truncate and dd to protected paths. */
+function writeCheck(cmd: string, raw: Word[], args: Word[], st: State, ctx: Ctx): void {
+	const vals = (w: Set<string>) => {
+		const { flags, rest } = options(raw, w);
+		return { flags, rest };
+	};
+	if (cmd === "mv" || cmd === "tee" || cmd === "truncate" || ((cmd === "sed" || cmd === "perl") && args.some((a) => /^-[a-zA-Z]*i|^--in-place/.test(a)))) {
+		const { flags, rest } = vals(new Set(["-t", "--target-directory", "-s", "--size", "-e", "-f", "-S"]));
+		for (const t of rest) protectWord(t, st, ctx, cmd);
+		for (const k of ["-t", "--target-directory"]) if (flags.has(k)) protectWord(flags.get(k) as Word, st, ctx, cmd);
+		return;
+	}
+	if (cmd === "cp" || cmd === "ln" || cmd === "install" || cmd === "rsync") {
+		const { flags, rest } = vals(new Set(["-t", "--target-directory", "-m", "--mode", "-o", "-g", "-S", "--suffix", "-e"]));
+		const target = flags.get("-t") ?? flags.get("--target-directory") ?? rest[rest.length - 1];
+		if (target !== undefined && (rest.length > 1 || flags.has("-t") || flags.has("--target-directory"))) protectWord(target, st, ctx, cmd);
+		return;
+	}
+	if (cmd === "dd") for (const a of raw) if (/^of=/.test(a)) protectWord(a.slice(3), st, ctx, "dd");
 }
 
 // ---------- commands ----------
@@ -591,6 +703,7 @@ function runPrefix(p: string, w: Word[], st: State, ctx: Ctx, depth: number): { 
 
 function runSegment(words: Segment, st: State, ctx: Ctx, depth: number): void {
 	if (depth > MAX_DEPTH) deny("comando demasiado anidado (sh -c / eval) para revisarlo");
+	for (const t of REDIRS.get(words) ?? []) protectWord(t, st, ctx, "redirección");
 	const budget = { left: MAX_BRACE };
 	let w: Word[] = [];
 	for (const word of words) {
@@ -680,11 +793,8 @@ function runSegment(words: Segment, st: State, ctx: Ctx, depth: number): void {
 	if (STRESS.has(cmd)) deny(`${cmd}: prohibidas las pruebas de estrés de CPU, la máquina la comparten varios workers`);
 
 	if (cmd === "git") { gitCheck(args, st); return; }
-	if (cmd === "gh") {
-		const { rest } = options(args, new Set(["-R", "--repo", "--hostname"]));
-		if (rest[0]?.includes("\u0000") || (rest[0] === "repo" && (rest[1] === "clone" || rest[1]?.includes("\u0000")))) deny("gh repo clone: no clones otro repo; leelo por su ruta");
-		return;
-	}
+	if (cmd === "gh") { ghCheck(args, st); return; }
+	writeCheck(cmd, raw, args, st, ctx);
 	if (cmd === "uv") {
 		const { flags, rest } = options(args, new Set(["--project", "--directory", "--python", "-p", "--config-file", "--cache-dir", "--with", "--extra", "--group", "--package", "--index", "--index-url", "--target", "--prefix", "-t"]));
 		if (rest[0] === "sync") {
@@ -735,7 +845,7 @@ function runSegment(words: Segment, st: State, ctx: Ctx, depth: number): void {
 	if (DELETERS.has(cmd)) {
 		const { rest } = options(raw, new Set(["-n", "--iterations", "-s", "--size"]));
 		// rm/unlink/rmdir remove a symlink itself, not its target; shred writes through it.
-		for (const target of rest) checkDelete(target, st, ctx, cmd, cmd === "shred");
+		for (const target of rest) { checkDelete(target, st, ctx, cmd, cmd === "shred"); protectWord(target, st, ctx, cmd); }
 		return;
 	}
 	if (cmd === "find") runFind(raw, args, st, ctx, depth);
@@ -765,6 +875,19 @@ function context(cwd: string): Ctx | null {
 	return { worktree, roots: tmpdir ? [worktree, tmpdir] : [worktree], tmpdir, home };
 }
 
+/** Decides one edit/write tool call on `path`; returns the block reason, or null to allow. */
+export function checkEdit(path: string, cwd: string): string | null {
+	const ctx = context(cwd);
+	if (ctx === null) return null;
+	try {
+		checkProtected(path.replace(/^@/, ""), resolve(cwd), ctx, "edición"); // pi strips a leading @
+		return null;
+	} catch (e) {
+		if (e instanceof Blocked) return `${NAME}: ${e.message}. ${HINT}`;
+		throw e;
+	}
+}
+
 /** Decides one command run from `cwd`; returns the block reason, or null to allow. */
 export function check(command: string, cwd: string): string | null {
 	const ctx = context(cwd);
@@ -781,9 +904,15 @@ export function check(command: string, cwd: string): string | null {
 export default function (pi: { on: (event: "tool_call", handler: (event: any, ctx: any) => unknown) => void }) {
 	pi.on("tool_call", async (event, ctx) => {
 		try {
+			const cwd = ctx?.cwd ?? process.cwd();
+			const path = event?.input?.path;
+			if (WRITE_TOOLS.has(event?.toolName) && typeof path === "string") {
+				const reason = checkEdit(path, cwd);
+				return reason === null ? undefined : { block: true, reason };
+			}
 			const command = event?.input?.command;
 			if (typeof command !== "string") return undefined;
-			const reason = check(command, ctx?.cwd ?? process.cwd());
+			const reason = check(command, cwd);
 			return reason === null ? undefined : { block: true, reason };
 		} catch (e) {
 			return { block: true, reason: `${NAME}: error interno del guard (${e instanceof Error ? e.message : String(e)}); bloqueo por seguridad. Avisá al orquestador.` };
