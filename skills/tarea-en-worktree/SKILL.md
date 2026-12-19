@@ -53,8 +53,8 @@ En el carril completo el worker es siempre pi; en el rápido no hay worker.
 - **Aprobación humana para crear el issue.** Lanzar no pide otra: lo habilita la Definition
   of Ready (`Etapa = Listo` en el tablero), y forzar un issue no listo pide el OK explícito
   del humano.
-- **Merge por nivel de riesgo** ([ritmo de trabajo](../ritmo-de-trabajo/SKILL.md)): el de
-  nivel bajo lo mergea el orquestador; el medio y el alto, el humano. El worker nunca mergea.
+- **Merge según la [regla de merge](../estandar-proyecto/references/entrega.md#regla-de-merge)** (autor y nivel de
+  riesgo). El worker nunca mergea.
 - **Como mucho 3 workers trabajando a la vez**, menos si el cupo de IA no llega a la
   renovación (paso 3), y ninguno nuevo con 5 o más PRs esperando revisión: más agotan el
   límite de uso del modelo y la CPU compartida. Uno en "listo para merge" ya no trabaja:
@@ -84,7 +84,7 @@ En el carril completo el worker es siempre pi; en el rápido no hay worker.
 3. PR a `main` con qué cambia, por qué (el valor) y la evidencia; si el pedido salió de un
    issue existente, `Closes #n`. Push y PR siguen siendo decisión del humano salvo que los
    haya autorizado para la tarea.
-4. Merge según [nivel de riesgo](../ritmo-de-trabajo/SKILL.md#merge-por-riesgo). Si en el
+4. Merge según la [regla de merge](../estandar-proyecto/references/entrega.md#regla-de-merge). Si en el
    camino aparece un ítem de alto riesgo, parar y pasar al carril completo.
 
 ## Orquestador
@@ -248,10 +248,9 @@ En el carril completo el worker es siempre pi; en el rápido no hay worker.
    - **Follow-ups solo con riesgo real.** Un hallazgo no bloqueante se vuelve issue solo si
      nombra un ítem de alto riesgo (datos, seguridad, contratos, CI o despliegue) con un
      escenario concreto que hoy puede pasar; si no, se anota en el PR y no se crea nada.
-7. **Merge y cierre.** Con el PR listo para merge, clasificarlo por
-   [nivel de riesgo](../ritmo-de-trabajo/SKILL.md#merge-por-riesgo): el de nivel bajo se
-   mergea y se lista en el reporte diario; el medio espera al humano en una ventana de
-   merge; el alto lleva verificación independiente y la decisión del humano. Para mergear:
+7. **Merge y cierre.** Con el PR listo para merge, aplicar la
+   [regla de merge](../estandar-proyecto/references/entrega.md#regla-de-merge): lo que le toca al orquestador se
+   mergea y se lista en el reporte diario; el resto espera al humano. Para mergear:
    - `gh pr merge <pr>` con el método que use el repo (mirar los merges anteriores); sin
      `--admin` ni saltarse protecciones.
    - Confirmar `MERGED` (`gh pr view <pr> --json state`) y que el issue se cerró; si el PR
@@ -312,7 +311,14 @@ En el carril completo el worker es siempre pi; en el rápido no hay worker.
    `~/.pi/agent/extensions/`, bloquea en el worker y en sus subagentes `git worktree add`,
    `git clone`, el estrés de CPU (`yes`, `stress`), `uv sync`, `npm ci` o `pip install`
    fuera del entorno del worktree y todo `rm` de una ruta absoluta fuera del worktree o de
-   su `TMPDIR`; el motivo del bloqueo dice qué hacer. No es un sandbox (un `python3 -c`, un
+   su `TMPDIR`; también el `gh pr merge` de un PR cuyo autor no es de confianza (y mergear
+   por `gh api` o un alias de gh) y escribir, mover o borrar rutas protegidas (tests de
+   aceptación, checks y CI: `.github/`, `tests/acceptance/`, `features/`, `scripts/check_*`,
+   o la lista de `ORCA_PROTECTED_PATHS`) sin autorización. La autorización la da el
+   orquestador en el traspaso y la pasa al lanzar: `ORCA_PROTECTED_OK=<rutas separadas por
+   coma> lanzar-worker ...`. La plantilla [protegidos.yml](assets/protegidos.yml), copiada
+   a `.github/workflows/` del proyecto, etiqueta `toca-protegidos` los PRs que las tocan.
+   El motivo del bloqueo dice qué hacer. No es un sandbox (un `python3 -c`, un
    script o los huecos conocidos de la cabecera de la extensión pueden borrar igual): valen las reglas del `AGENTS.md` del repo y estas:
    - Temporales: una carpeta nueva por corrida con `mktemp -d` (o `tmp_path` en pytest), que
      queda como está. Nunca `rm -rf` de temporales: cada uno le pide permiso al humano y el

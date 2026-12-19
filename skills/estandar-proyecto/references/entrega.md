@@ -61,7 +61,33 @@ qué hacer en su lugar. -->
 
 Push, apertura de PR, merge, tag, release y deploy son decisiones del humano, igual que
 crear, comentar o cerrar un issue a mano: todo eso publica. Un agente las
-propone con evidencia; no las toma por inferencia ni porque los checks pasaron.
+propone con evidencia; no las toma por inferencia ni porque los checks pasaron. La única
+excepción es el merge que permite la regla de merge.
+
+## Regla de merge
+
+Es la única definición: las skills la enlazan en vez de repetirla. Quién mergea depende
+primero del autor del PR y después de su riesgo:
+
+1. **PR de release** (release-please o cualquier bot de versión): siempre el humano.
+2. **Otro autor** (un colaborador, su agente o alguien desconocido): mergea siempre el dueño,
+   sea cual sea el riesgo.
+3. **Autor de confianza** (un worker propio o el orquestador, con la cuenta del dueño o una de
+   `ORCA_TRUSTED_AUTHORS`): rige la tabla por riesgo, con CI en verde.
+
+| Nivel | Qué cambia | Quién mergea |
+| --- | --- | --- |
+| Bajo | Docs, tests, sin ítem de alto riesgo, CI verde (carril rápido o issue aprobado) | El orquestador, sin esperar; lo lista en el reporte diario |
+| Medio | UI visible, cambios de comportamiento, contratos | El humano, en una ventana de merge |
+| Alto | Seguridad, firmas o aprobaciones, despliegue, datos | Verificación independiente y decisión del humano |
+
+En duda entre dos niveles, el más alto. El guard de los workers
+([orca-worker-rules](../../tarea-en-worktree/extensions/orca-worker-rules.ts)) bloquea el
+`gh pr merge` de un autor que no es de confianza; `main-guard` lo detecta después si pasó
+por otro lado. Los tests de aceptación, los checks y el CI deciden qué pasa: el guard no deja
+editarlos sin autorización en el traspaso, y la plantilla
+[protegidos.yml](../../tarea-en-worktree/assets/protegidos.yml) marca con la etiqueta
+`toca-protegidos` los PRs que los tocan, para que el revisor los mire primero.
 
 ## Versionado
 

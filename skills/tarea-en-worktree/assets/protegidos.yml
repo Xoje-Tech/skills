@@ -1,0 +1,37 @@
+# Template: copy to .github/workflows/protegidos.yml. Labels `toca-protegidos` every PR that
+# touches acceptance tests, checks or CI, so the reviewer looks at those files first.
+# It marks, it does not block: the merge rule (estandar-proyecto entrega.md) decides.
+# Adjust PROTECTED to the project's paths (same list as ORCA_PROTECTED_PATHS of the guard).
+name: protegidos
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  marcar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Mark PRs that touch protected paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PROTECTED: '^(\.github/|tests/acceptance/|features/|scripts/check_)'
+        run: |
+          hits=$(git diff --name-only "$BASE...$HEAD" | grep -iE "$PROTECTED" || true)
+          if [ -z "$hits" ]; then echo "No protected paths touched."; exit 0; fi
+          echo "::warning::This PR touches protected paths:"; echo "$hits"
+          # Fork PRs get a read-only token: the warning stays, the label may not.
+          gh label create toca-protegidos --color B60205 --force -R "$GITHUB_REPOSITORY" || true
+          gh pr edit "$PR" --add-label toca-protegidos -R "$GITHUB_REPOSITORY" \
+            || echo "::warning::could not add the label toca-protegidos"

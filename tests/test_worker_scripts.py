@@ -320,6 +320,18 @@ def lanzar_args(fake: FakeEnv) -> list[str]:
 
 
 class LanzarWorkerTest(unittest.TestCase):
+    def test_protected_paths_authorization_reaches_pi(self) -> None:
+        shell = terminal("term_1", "~/o/w/42-demo")
+        pi = terminal("term_1", "π - 42-demo")
+        fake = FakeEnv(self, {
+            "created": {"path": WT, "branch": "refs/heads/feat/42-demo"},
+            "terminal_lists": [[shell], [shell], [pi]],
+        })
+        fake.env["ORCA_PROTECTED_OK"] = ".github/workflows/ci.yml"
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(fake.sends(), ["env ORCA_PROTECTED_OK=.github/workflows/ci.yml " + fake.pi_line()[4:]])
+
     def test_creates_worktree_waits_for_setup_and_starts_pi_once(self) -> None:
         setup = terminal("term_1", "bash scripts/setup-worktree.sh", quiet=False)
         shell = terminal("term_1", "~/o/w/42-demo")

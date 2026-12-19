@@ -373,5 +373,136 @@ class ShellSyntaxLegitimateTest(GuardCase):
                 self.assert_allowed(command)
 
 
+FAKE_GH = """#!/bin/sh
+# Fake gh for the guard tests: the PR author and the logged-in user come from the env.
+[ -n "$FAKE_GH_FAIL" ] && exit 1
+case "$1 $2" in
+  "pr view") echo "$FAKE_PR_AUTHOR" ;;
+  "api user") echo "$FAKE_GH_USER" ;;
+  *) exit 1 ;;
+esac
+"""
+
+
+class MergeAuthorTest(GuardCase):
+    """Merge rule (entrega.md): only a PR by a trusted author may be merged by an agent."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        bindir = cls.home / "bin"
+        bindir.mkdir()
+        (bindir / "gh").write_text(FAKE_GH)
+        (bindir / "gh").chmod(0o755)
+        cls.path = f"{bindir}{os.pathsep}{os.environ['PATH']}"
+
+    def env(self, author: str, **extra: str) -> dict:
+        return {"PATH": self.path, "FAKE_PR_AUTHOR": author, "FAKE_GH_USER": "owner", **extra}
+
+    def test_trusted_author_can_be_merged(self) -> None:
+        for author, extra in (("owner", {}), ("bot-propio", {"ORCA_TRUSTED_AUTHORS": "otro,bot-propio"})):
+            with self.subTest(author=author):
+                self.assert_allowed("gh pr merge 5 --squash", env=self.env(author, **extra))
+
+    def test_external_author_is_blocked(self) -> None:
+        for command in ("gh pr merge 5 --squash", "sh -c 'gh pr merge 5'", "alias m='gh pr merge'; m 5",
+                        "gh -R acme/app pr merge https://github.com/acme/app/pull/5"):
+            with self.subTest(command=command):
+                self.assert_blocked(command, "autor", env=self.env("colaborador"))
+
+    def test_release_bot_is_blocked(self) -> None:
+        self.assert_blocked("gh pr merge 7", "autor", env=self.env("app/github-actions"))
+
+    def test_author_that_cannot_be_read_is_blocked(self) -> None:
+        self.assert_blocked("gh pr merge 5", "autor", env=self.env("owner", FAKE_GH_FAIL="1"))
+        self.assert_blocked("gh pr merge $NO_SUCH_PR", "no se puede resolver", env=self.env("owner"))
+
+    def test_merge_through_api_or_gh_alias_is_blocked(self) -> None:
+        for command in ("gh api -X PUT repos/acme/app/pulls/5/merge",
+                        "gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'",
+                        "gh alias set m 'pr merge'", "gh m 5"):
+            with self.subTest(command=command):
+                self.assertTrue(self.decide(command, env=self.env("owner"))["block"], command)
+
+    def test_gh_repo_env_does_not_hide_the_author(self) -> None:
+        for command in ("GH_REPO=evil/x gh pr merge 5", "export GH_REPO=evil/x; gh pr merge 5",
+                        "env GH_REPO=evil/x gh pr merge 5", "GH_HOST=evil.example gh pr merge 5"):
+            with self.subTest(command=command):
+                self.assert_blocked(command, "GH_", env=self.env("owner"))
+
+    def test_other_gh_commands_pass(self) -> None:
+        for command in ("gh pr view 5", "gh pr checks 5 --watch", "gh issue view 67 --comments",
+                        "gh api repos/acme/app/pulls/5"):
+            with self.subTest(command=command):
+                self.assert_allowed(command, env=self.env("colaborador"))
+
+
+class ProtectedPathsTest(GuardCase):
+    """Acceptance tests, checks and CI decide what passes: no edits without authorization."""
+
+    def edit(self, tool: str, path: str, **case) -> dict:
+        return self.run_cases([{"tool": tool, "input": {"path": path, "content": "x"}, **case}])[0]
+
+    def test_edit_and_write_tools_are_blocked(self) -> None:
+        for tool, path in (("edit", "tests/acceptance/test_alta.py"), ("write", ".github/workflows/ci.yml"),
+                           ("write", "scripts/check_links.py"), ("edit", "features/alta.feature")):
+            with self.subTest(tool=tool, path=path):
+                out = self.edit(tool, path)
+                self.assertTrue(out["block"], path)
+                self.assertIn("protegid", out["reason"])
+
+    def test_shell_writes_are_blocked(self) -> None:
+        for command in ("mv x.py tests/acceptance/test_alta.py", "cp x.yml .github/workflows/ci.yml",
+                        "echo ok > tests/acceptance/test_alta.py", "cat x >> .github/workflows/ci.yml",
+                        "sed -i '' s/a/b/ scripts/check_links.py", "echo x | tee features/alta.feature",
+                        "rm tests/acceptance/test_alta.py", "mv tests/acceptance/test_alta.py /tmp/",
+                        "ln -sf x .github/workflows/ci.yml", "truncate -s 0 scripts/check_links.py"):
+            with self.subTest(command=command):
+                self.assert_blocked(command, "protegid")
+
+    def test_case_and_dot_segments_do_not_hide_the_path(self) -> None:
+        for path in (".GitHub/Workflows/ci.yml", "Tests/Acceptance/test_alta.py", "./tests/acceptance/x.py",
+                     "src/../.github/workflows/ci.yml", "tests/./acceptance/../acceptance/x.py",
+                     f"{self.wt}/.github/workflows/ci.yml"):
+            with self.subTest(path=path):
+                self.assertTrue(self.edit("edit", path)["block"], path)
+                self.assert_blocked(f"cp x {path}", "protegid")
+
+    def test_at_prefix_and_noclobber_do_not_hide_the_path(self) -> None:
+        # pi strips a leading @ from tool paths before writing.
+        for path in ("@tests/acceptance/x.py", f"@{self.wt}/.github/workflows/ci.yml"):
+            with self.subTest(path=path):
+                self.assertTrue(self.edit("write", path)["block"], path)
+        self.assert_blocked("echo x >| tests/acceptance/t.py", "protegid")
+
+    def test_globs_block_only_when_they_reach_a_protected_path(self) -> None:
+        for command in ("rm -f *.log", "rm -rf ./*.log", "mv *.bak old/", "rm -rf src/t*"):
+            with self.subTest(command=command):
+                self.assert_allowed(command)
+        for command in ("rm -rf t*", "rm -rf .git*", "rm -rf tests/acc*", "rm -rf *"):
+            with self.subTest(command=command):
+                self.assert_blocked(command, "protegid")
+
+    def test_handoff_authorization_allows_only_what_it_names(self) -> None:
+        env = {"ORCA_PROTECTED_OK": ".github/workflows/ci.yml"}
+        self.assertFalse(self.edit("edit", ".github/workflows/ci.yml", env=env)["block"])
+        self.assert_allowed("echo x > .github/workflows/ci.yml", env=env)
+        self.assert_blocked("echo x > tests/acceptance/x.py", "protegid", env=env)
+
+    def test_protected_list_is_configurable(self) -> None:
+        env = {"ORCA_PROTECTED_PATHS": "e2e/"}
+        self.assert_blocked("echo x > E2E/login.spec.ts", "protegid", env=env)
+        self.assert_allowed("echo x > tests/acceptance/x.py", env=env)
+
+    def test_reading_and_other_files_pass(self) -> None:
+        for command in ("cat .github/workflows/ci.yml", "cp tests/acceptance/x.py $TMPDIR/x.py",
+                        "echo x > src/app.py", "python3 scripts/check_links.py > $TMPDIR/out.txt",
+                        "grep -r merge .github 2>&1 | head"):
+            with self.subTest(command=command):
+                self.assert_allowed(command)
+        self.assertFalse(self.edit("edit", "tests/test_unit.py")["block"])
+        self.assertFalse(self.edit("read", ".github/workflows/ci.yml")["block"])
+
+
 if __name__ == "__main__":
     unittest.main()
