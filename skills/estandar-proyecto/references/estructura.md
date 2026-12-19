@@ -2,10 +2,12 @@
 
 ## Archivos raíz
 
-- `AGENTS.md`: qué es el proyecto en dos párrafos, tabla de skills a leer antes de trabajar
-  (nombre, ruta, cuándo leerla), tabla de comandos, árbol de carpetas comentado, reglas duras
-  numeradas, qué correr antes de dar algo por terminado y dónde está cada documento.
-  Es el punto de entrada de cualquier agente: si algo importa y no está acá, no existe.
+- `AGENTS.md`: un mapa de punteros, corto. Qué es el proyecto en dos párrafos, tabla de
+  skills a leer antes de trabajar (nombre, ruta, cuándo leerla), tabla de comandos, reglas
+  duras numeradas con su porqué y el check que las hace cumplir, qué correr antes de dar algo
+  por terminado, lo que no se deriva del código y un enlace a `docs/README.md`. No describe
+  carpetas ni el código: eso el agente lo lee del repo
+  ([documentación](documentacion.md)).
 - `README.md`: para personas. Cómo levantarlo, requisitos y versiones, y enlaces a `docs/`.
   No repite `AGENTS.md`; lo enlaza.
 - Archivos de versión de herramientas (`.nvmrc`, `packageManager`, `.python-version`,
@@ -17,7 +19,8 @@
 
 | Ruta | Contenido |
 | --- | --- |
-| `docs/adr/NNNN-titulo.md` | Una decisión por archivo: contexto, decisión, consecuencias. Numeradas, no se reescriben; una decisión nueva reemplaza a la vieja y la enlaza. |
+| `docs/README.md` | Índice de `docs/`: cada documento con su tipo y para qué sirve ([documentación](documentacion.md)). |
+| `docs/adr/NNNN-titulo.md` | Una decisión por archivo: contexto, decisión, consecuencias. Numeradas, no se reescriben; una decisión nueva reemplaza a la vieja y la enlaza. El log de decisiones vive en `docs/adr/log.md`. |
 | `docs/domain/` | Reglas de negocio del modelo, si hay dominio. |
 | `docs/product/` | Visión, `glosario.md` y una capacidad por `features/<capacidad>.feature` en Gherkin, si hay producto. Cómo escribirlas y acordarlas: skill `especificar-con-gherkin`. |
 | `docs/config.md` | Variables de entorno, puertos, usuarios de demo. Nunca valores secretos. |
