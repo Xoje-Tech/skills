@@ -37,5 +37,16 @@ class DocumentationAsSystemTest(unittest.TestCase):
         self.assertNotIn("last_verified:", doc)
 
 
+    def test_user_verification_reference_is_linked_and_complete(self) -> None:
+        self.assertIn("(references/verificacion-usuario.md)", flat(STD / "SKILL.md"))
+        worktree = STD.parent / "tarea-en-worktree" / "SKILL.md"
+        self.assertIn("(../estandar-proyecto/references/verificacion-usuario.md)", flat(worktree))
+        doc = flat(STD / "references" / "verificacion-usuario.md")
+        for phrase in ["clon limpio", "datos de prueba", "camino", "evidencia",
+                       "`docs/verificacion.md`", "tipo: how-to"]:
+            self.assertIn(phrase, doc)
+        self.assertNotIn(".claude/", doc)
+
+
 if __name__ == "__main__":
     unittest.main()
