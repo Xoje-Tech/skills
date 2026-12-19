@@ -35,7 +35,10 @@ Al decidir qué hacer, y en cada retro, nombrar el desperdicio por su nombre:
 
 Dos desperdicios extra que se ven seguido con agentes: **retrabajo** (un contrato rehecho
 varias veces) e **inventario** (un backlog o lista de issues que crece más rápido de lo que
-se cierra). El backlog sin refinar es una línea por idea, no un plan comprometido.
+se cierra). El backlog sin refinar es una línea por idea, no un plan comprometido. La
+documentación de más (instrucciones que el modelo ya cumple, docs que repiten el código) también
+es inventario: se poda con el ritual de
+[poda y aprendizaje](../ritmo-de-trabajo/SKILL.md#poda-y-aprendizaje).
 
 ## Al agregar o quitar una práctica
 
