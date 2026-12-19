@@ -28,8 +28,9 @@ proyecto en un ADR.
 | Calidad | Un comando `verify` que es exactamente lo que corre CI; hook de pre-commit versionado; escaneo de secretos; cobertura con umbral medido | [calidad y CI](references/calidad-ci.md) |
 | Skills y MCP | Skills por tarea fijadas a commit, fuente propia separada de lo desplegado, chequeo de drift, plantillas de actualización automática copiadas de `gestionar-skills-apm`, MCP con permisos mínimos documentados | [skills y MCP](references/skills-mcp.md) |
 | Documentación | Un tipo por archivo con front-matter `tipo` y `estado`, índice `docs/README.md` y un test de estructura de docs; nada de tours del código | [documentación](references/documentacion.md) |
+| Verificación como usuario | `docs/verificacion.md`: levantarlo desde un clon limpio, cargar datos de prueba, qué camino recorrer y qué evidencia mostrar | [verificación como usuario](references/verificacion-usuario.md) |
 | Rama por defecto | `main` como rama por defecto en GitHub (`gh repo view --json defaultBranchRef`) y única rama larga (trunk-based, sin `develop`) | Regla "Rama por defecto `main`" abajo |
-| Entrega | Carril rápido sin issue para lo chico y sin alto riesgo, issue para el carril completo, Conventional Commits, ramas cortas, PR con plantilla, evidencia y `Closes #n`, nada de push ni merge sin decisión humana; SemVer y `CHANGELOG.md` con release-please (workflow fijado a SHA, `release-please-config.json`, `.release-please-manifest.json`) | [entrega](references/entrega.md), [releases](references/releases.md), [tarea desde issue](references/tarea-desde-issue.md), [tarea en worktree](../tarea-en-worktree/SKILL.md) (Orca) |
+| Entrega | Carril rápido sin issue para lo chico y sin alto riesgo, issue para el carril completo, Conventional Commits, ramas cortas, PR con plantilla (con Risk y How to revert), evidencia y `Closes #n`, `REVIEW.md` en la raíz con los criterios de juicio del revisor, nada de push ni merge sin decisión humana; SemVer y `CHANGELOG.md` con release-please (workflow fijado a SHA, `release-please-config.json`, `.release-please-manifest.json`) | [entrega](references/entrega.md), [review](references/review.md), [releases](references/releases.md), [tarea desde issue](references/tarea-desde-issue.md), [tarea en worktree](../tarea-en-worktree/SKILL.md) (Orca) |
 
 ## Reglas que no se negocian
 
@@ -59,6 +60,9 @@ proyecto en un ADR.
   desplegar sin ADR deja al siguiente agente adivinando.
 - **Las reglas duras del proyecto viven en `AGENTS.md`** y cada una apunta a la comprobación
   que la hace cumplir, si existe.
+- **Las instrucciones se podan y la deuda va a issues.** `AGENTS.md`, `REVIEW.md` y las
+  skills se auditan, un hallazgo repetido se vuelve regla y la deuda técnica es un issue con
+  label: [poda y aprendizaje](../ritmo-de-trabajo/SKILL.md#poda-y-aprendizaje).
 
 ## Al terminar
 

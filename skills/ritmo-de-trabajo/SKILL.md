@@ -120,6 +120,24 @@ borrador** esperan revisión del humano en los repos configurados. Los PRs de bo
 del orquestador ni las del humano, sólo los lanzados con `lanzar-worker`. Con la cola llena, el
 bloque de desarrollo se dedica a cuidar los PRs abiertos y a mergear los de nivel bajo.
 
+## Poda y aprendizaje
+
+Las instrucciones envejecen y los hallazgos se repiten. Este ritual es la única fuente de
+cómo se podan y cómo un hallazgo se vuelve regla; las demás skills lo enlazan.
+
+- **Poda en cada cambio de modelo.** Al pasar a otro modelo (o a otra versión del mismo),
+  auditar `AGENTS.md`, `REVIEW.md` y las skills del proyecto: quitar cada línea que el
+  modelo ya cumple sin que se la digan, que repite otra fuente o que ningún check ni hallazgo
+  sostiene. Lo que queda tiene que decir algo que el código no cuenta
+  ([documentación](../estandar-proyecto/references/documentacion.md)).
+- **Hallazgo repetido, regla.** Un hallazgo de revisión que aparece en 2 o más PRs se
+  convierte en test, lint o línea de `REVIEW.md` ([review](../estandar-proyecto/references/review.md)),
+  en ese orden de preferencia, con enlace a los PRs donde apareció. Lo detecta la retro
+  ([retro](../retro/SKILL.md) o [retrospectiva de épica](../retrospectiva-epica/SKILL.md)).
+- **Deuda técnica, issue.** La deuda que no se paga en el PR que la descubre va a un issue
+  con la etiqueta `deuda-tecnica` (qué, dónde y qué cuesta dejarla), nunca a un TODO en el
+  código ni a una lista en un doc.
+
 ## Reporte diario
 
 Al cerrar el día (o en la daily, si no se hizo), completar la
@@ -140,3 +158,4 @@ Terminado significa, cada punto hecho o bloqueado con motivo:
   reporte diario.
 - El reporte diario está en el chat y en el vault.
 - Cada pregunta al owner fue una sola decisión, en lenguaje simple y con ejemplo.
+- Tras un cambio de modelo, la poda está hecha; cada hallazgo repetido tiene su regla.

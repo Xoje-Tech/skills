@@ -13,8 +13,9 @@
 
 ## Pull requests
 
-- Plantilla en `.github/pull_request_template.md`: qué cambia, por qué, cómo se verificó,
-  riesgos y evidencia antes/después (salida, captura o video según el cambio).
+- Plantilla en `.github/pull_request_template.md` (abajo): qué cambia, por qué, cómo se
+  verificó, evidencia antes/después (salida, captura o video según el cambio), riesgo y cómo
+  revertirlo. La revisión sigue `REVIEW.md` ([review](review.md)).
 - Dos carriles ([tarea en worktree](../../tarea-en-worktree/SKILL.md)): el PR del carril
   rápido (sin alto riesgo, cabe en una sesión) no necesita issue y explica en su cuerpo qué
   cambia y qué valor da; el del carril completo enlaza su issue con `Closes #n` y el merge
@@ -22,6 +23,39 @@
 - PRs grandes se dividen en una cadena de PRs pequeñas.
 - Formularios de issues versionados (`.github/ISSUE_TEMPLATE/`) para bugs y pedidos, con
   campo de criterios de aceptación.
+
+### Plantilla de PR
+
+Los títulos de sección van en inglés, igual que el resto del PR:
+
+```markdown
+## Why
+
+<!-- El problema o el objetivo en 1-3 frases. `Closes #n` si hay issue. -->
+
+## What changes
+
+-
+
+## Evidence
+
+<!-- Antes y después: salida, captura o video según el cambio. -->
+
+## How I verified it
+
+<!-- Comandos con su resultado y lo que NO se comprobó. -->
+
+## Risk
+
+<!-- `none` o el ítem de alto riesgo que toca (datos, seguridad, contratos, concurrencia,
+entrega o entorno, sin test que lo cubra) con su motivo, y qué podría romper. -->
+
+## How to revert
+
+<!-- Pasos en orden. Sólo código: "Revert this PR." Con migración, flag o config externa:
+el comando exacto de cada paso y qué datos se pierden. Si no se puede deshacer, decilo y
+qué hacer en su lugar. -->
+```
 
 ## Decisiones humanas
 

@@ -45,7 +45,8 @@ cierre de la épica.
    | Flujo escrito | ¿La skill del flujo dice lo que de verdad hicimos? ¿Hay pins desactualizados? |
 
 4. **Presentar** candidatos ordenados por severidad, cada uno con evidencia, causa y una acción
-   propuesta. Preferir un check que falle antes que una regla escrita. Mostrar también lo que
+   propuesta. Preferir un check que falle antes que una regla escrita; un hallazgo repetido
+   en varios PRs sigue la [poda y aprendizaje](../ritmo-de-trabajo/SKILL.md#poda-y-aprendizaje). Mostrar también lo que
    funcionó y conviene mantener. Preguntar al humano qué vio y no está en la lista.
 5. **Elegir** con el humano 3 o 4 temas. Para cada uno: una acción concreta (issue, cambio de
    skill, check o configuración) con dueño.

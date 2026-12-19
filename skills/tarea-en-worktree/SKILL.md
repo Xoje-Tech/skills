@@ -234,7 +234,9 @@ En el carril completo el worker es siempre pi; en el rápido no hay worker.
    el issue o el humano no autorizaron es un stop: vuelve al worker y el PR no se presenta
    como listo. Después comprueba por su cuenta: la verificación completa del proyecto en el worktree, cada
    escenario que cita el issue recorrido sobre el producto (suite de aceptación o, si aún no
-   es ejecutable, a mano o en el navegador) y, si el cambio es de seguridad, un verificador
+   es ejecutable, a mano o en el navegador, siguiendo la
+   [verificación como usuario](../estandar-proyecto/references/verificacion-usuario.md)
+   del proyecto) y, si el cambio es de seguridad, un verificador
    independiente. Los tests de regresión que proponga o escriba un verificador independiente
    entran en el PR antes de pedir el merge: el orquestador los agrega a la rama, él mismo o
    con un writer, y sin ellos el PR no se presenta como listo. Lo que
@@ -283,7 +285,8 @@ En el carril completo el worker es siempre pi; en el rápido no hay worker.
    leer el issue y citar sus criterios, tests primero, verificación completa del proyecto,
    docs en el mismo PR. La rama ya la creó Orca.
 2. Abrir el PR con `Closes #<n>`, la evidencia de cada criterio de aceptación y lo que quedó
-   fuera. Si el repo trae `scripts/open-pr.sh` (gate local mientras no hay CI), el cuerpo va
+   fuera. Si el cambio toca el producto, la evidencia incluye los caminos recorridos según la
+   [verificación como usuario](../estandar-proyecto/references/verificacion-usuario.md). Si el repo trae `scripts/open-pr.sh` (gate local mientras no hay CI), el cuerpo va
    en un archivo y el script corre el gate, pushea y abre el PR sólo con `PASS`:
    `scripts/open-pr.sh --body-file <archivo>`. Si no, push de la rama con
    `git push origin <rama>` (sin `-u`: el permiso de push mínimo del harness sólo reconoce el
