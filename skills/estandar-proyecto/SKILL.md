@@ -60,6 +60,9 @@ proyecto en un ADR.
   desplegar sin ADR deja al siguiente agente adivinando.
 - **Las reglas duras del proyecto viven en `AGENTS.md`** y cada una apunta a la comprobación
   que la hace cumplir, si existe.
+- **Las instrucciones se podan y la deuda va a issues.** `AGENTS.md`, `REVIEW.md` y las
+  skills se auditan, un hallazgo repetido se vuelve regla y la deuda técnica es un issue con
+  label: [poda y aprendizaje](../ritmo-de-trabajo/SKILL.md#poda-y-aprendizaje).
 
 ## Al terminar
 
