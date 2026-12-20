@@ -39,8 +39,9 @@ estandar-proyecto, y el AGENTS.md del proyecto, que gana ante cualquier diferenc
 2. Pusheá con `git push origin <tipo>/<n>-<slug>` (sin `-u`) y abrí el PR con
    `gh pr create --head <tipo>/<n>-<slug>`: `Closes #<n>`, evidencia por escenario y por criterio, y
    lo que quedó fuera. Si el proyecto tiene suite de aceptación, los escenarios acordados que
-   implementás entran en ella y pasan. Un PR por issue, de 400 líneas como máximo, tests
-   incluidos; si crece más, pará y avisá al orquestador para partir el issue.
+   implementás entran en ella y pasan. Un PR por issue. Planificá el cómo al empezar, contra el código
+   actual; tests sólo para los criterios. Si llegás al apetito (<apetito>) sin terminar,
+   pará y avisá al orquestador; no amplíes el alcance.
    Verificador independiente sólo si el traspaso lo pide (seguridad o datos irreversibles).
    Reporta y escribe un test de regresión sólo para un bloqueante; ese test queda dentro del
    PR, no en un directorio temporal. En el reporte, cuántos de sus hallazgos cambiaron código.
