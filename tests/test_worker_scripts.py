@@ -18,6 +18,7 @@ import hashlib
 import json
 import os
 import pathlib
+import select
 import stat
 import subprocess
 import tempfile
@@ -197,6 +198,21 @@ FAKE_SYS = {
 WT = "/work/wt/42-demo"
 FIXTURES = pathlib.Path(__file__).resolve().parent / "fixtures"
 
+# pi screens (real layout): a fresh session that lost the handoff (no cost yet, waiting
+# for input) and one that processed it (working, cost above zero).
+PI_NO_TURNS = (
+    "─ waiting for input ─────────────────────────\n"
+    "›   type, or / for commands\n"
+    " feat/42-demo     claude-opus-5-5 · low · claude │ ctx ▱▱▱▱▱▱▱▱ 0% (1000k to compact)"
+    " │ $0.000 sub │ usage 5h ▰▱▱▱▱▱▱▱ 10%"
+)
+PI_WORKING = (
+    "─ ❁ exploring… ──────────────────────────────\n"
+    "›   type, or / for commands\n"
+    " feat/42-demo     claude-opus-5-5 · low · claude │ ctx ▰▱▱▱▱▱▱▱ 2% (980k to compact)"
+    " │ $0.041 sub │ usage 5h ▰▱▱▱▱▱▱▱ 10%"
+)
+
 
 def terminal(handle: str, title: str, path: str = WT, quiet: bool = True) -> dict:
     return {
@@ -285,6 +301,8 @@ class FakeEnv:
         state = json.loads((self.dir / "state.json").read_text())
         if script == LANZAR and "all_terminals" not in state:
             self.set_state(all_terminals=[])  # worker count: none running
+        if script == LANZAR and "screens" not in state:
+            self.set_state(screens={h: [PI_WORKING] for h in ("term_1", "term_new")})
         return subprocess.run(
             [str(script), *args], env=self.env, capture_output=True, text=True, timeout=30
         )
@@ -399,6 +417,52 @@ class LanzarWorkerTest(unittest.TestCase):
         self.assertEqual(result.returncode, 4)
         self.assertIn("shell no quedó listo", result.stderr)
         self.assertEqual(fake.sends(), [])
+
+    def test_creates_a_terminal_once_when_none_serves(self) -> None:
+        # Real `orca terminal list` shape: the only terminal left is the quiet setup one.
+        listing = json.loads((FIXTURES / "orca-terminal-list.json").read_text())
+        setup = {**listing["result"]["terminals"][0], "handle": "term_1",
+                 "worktreePath": WT, "title": "Configuración", "lastOutputAt": 0}
+        shell = terminal("term_new", "~/o/w/42-demo")
+        pi = terminal("term_new", "π - 42-demo")
+        fake = FakeEnv(self, {
+            "worktrees": [{"path": WT, "branch": "refs/heads/feat/42-demo"}],
+            "terminal_lists": [[setup], [setup], [setup], [setup, shell], [setup, pi]],
+        })
+        result = fake.run(LANZAR, *lanzar_args(fake))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        creates = [c for c in fake.calls() if c[:2] == ["terminal", "create"]]
+        self.assertEqual(len(creates), 1)
+        sends = [c for c in fake.calls() if c[:2] == ["terminal", "send"]]
+        self.assertEqual([c[c.index("--terminal") + 1] for c in sends], ["term_new"])
+
+    def test_fails_when_pi_does_not_process_the_handoff(self) -> None:
+        shell = terminal("term_1", "~/o/w/42-demo")
+        pi = terminal("term_1", "π - 42-demo")
+        fake = FakeEnv(self, {
+            "worktrees": [{"path": WT, "branch": "refs/heads/feat/42-demo"}],
+            "terminal_lists": [[shell], [shell], [pi]],
+            "screens": {"term_1": [PI_NO_TURNS]},
+        })
+        result = fake.run(LANZAR, *lanzar_args(fake), "--confirm", "1")
+        self.assertEqual(result.returncode, 12, result.stderr)
+        self.assertIn("no procesó el traspaso", result.stderr)
+        self.assertIn(f'orca terminal send --terminal term_1 --text "@{fake.handoff}" --enter',
+                      result.stderr)
+        self.assertEqual(fake.sends(), [fake.pi_line()])
+        self.assertNotIn("traspaso procesado", result.stdout)
+
+    def test_confirms_the_handoff_was_processed(self) -> None:
+        shell = terminal("term_1", "~/o/w/42-demo")
+        pi = terminal("term_1", "π - 42-demo")
+        fake = FakeEnv(self, {
+            "worktrees": [{"path": WT, "branch": "refs/heads/feat/42-demo"}],
+            "terminal_lists": [[shell], [shell], [pi]],
+            "screens": {"term_1": [PI_NO_TURNS, PI_NO_TURNS, PI_WORKING]},
+        })
+        result = fake.run(LANZAR, *lanzar_args(fake), "--confirm", "3")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("traspaso procesado", result.stdout)
 
     def test_rejects_missing_handoff(self) -> None:
         fake = FakeEnv(self, {})
@@ -948,6 +1012,18 @@ class VigilarWorkersTest(unittest.TestCase):
                 self.assertIn("term_1", first[0])
                 self.assertIn("42-demo", first[0])
                 self.assertEqual(self.once(fake), [])
+
+    def test_first_event_reaches_a_pipe_while_it_keeps_running(self) -> None:
+        fake = FakeEnv(self, self.state("Allow guarded git push?\nenter select"))
+        env = {k: v for k, v in fake.env.items() if k != "PYTHONUNBUFFERED"}
+        proc = subprocess.Popen([str(VIGILAR), "--interval", "60"], env=env,
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        ready, _, _ = select.select([proc.stdout], [], [], 10)
+        self.assertTrue(ready, "no event reached the pipe in 10 s")
+        self.assertIn("selector", proc.stdout.readline())
+        self.assertIsNone(proc.poll())
 
     def real_state(self, selector: bool) -> dict:
         """Real `orca terminal list/read --json` shapes (tests/fixtures), paths anonymized."""
