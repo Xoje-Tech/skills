@@ -41,8 +41,9 @@ estandar-proyecto, y el AGENTS.md del proyecto, que gana ante cualquier diferenc
    lo que quedó fuera. Si el proyecto tiene suite de aceptación, los escenarios acordados que
    implementás entran en ella y pasan. Un PR por issue, de 400 líneas como máximo, tests
    incluidos; si crece más, pará y avisá al orquestador para partir el issue.
-   Si un subagente verificador escribe tests de regresión, quedan dentro del PR, no en un
-   directorio temporal.
+   Verificador independiente sólo si el traspaso lo pide (seguridad o datos irreversibles).
+   Reporta y escribe un test de regresión sólo para un bloqueante; ese test queda dentro del
+   PR, no en un directorio temporal. En el reporte, cuántos de sus hallazgos cambiaron código.
 3. Cuidá el PR: `gh pr checks --watch`, corregí fallos y respondé los comentarios de
    revisión dentro del alcance. Sin debilitar controles ni `--no-verify`. Para poner la rama
    al día con la base usá `git merge origin/<base>`, nunca rebase ni force-push.
