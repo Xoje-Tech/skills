@@ -251,10 +251,13 @@ En el carril completo el worker es siempre pi; en el rápido no hay worker.
    escenario que cita el issue recorrido sobre el producto (suite de aceptación o, si aún no
    es ejecutable, a mano o en el navegador, siguiendo la
    [verificación como usuario](../estandar-proyecto/references/verificacion-usuario.md)
-   del proyecto) y, si el cambio es de seguridad, un verificador
-   independiente. Los tests de regresión que proponga o escriba un verificador independiente
-   entran en el PR antes de pedir el merge: el orquestador los agrega a la rama, él mismo o
-   con un writer, y sin ellos el PR no se presenta como listo. Lo que
+   del proyecto) y, sólo si el cambio es de seguridad (auth, permisos, secretos) o toca datos
+   irreversibles, un verificador independiente; firmas, aprobaciones o despliegue sin esos
+   ítems no lo llevan. El verificador reporta: escribe un test de regresión sólo para un
+   bloqueante que encuentra, y ese test entra en el PR antes de pedir el merge. El reporte
+   al humano dice cuántos hallazgos del verificador cambiaron código; una categoría que
+   llega a unos 10 PRs sin ninguno se propone quitar en la
+   [poda](../ritmo-de-trabajo/SKILL.md#poda-y-aprendizaje). Lo que
    falle vuelve al worker. Reportar al humano el PR, los checks, cada
    escenario y criterio con su evidencia, y lo pendiente.
    - **Una sola ronda de verificación.** Tras la corrección del worker, el orquestador

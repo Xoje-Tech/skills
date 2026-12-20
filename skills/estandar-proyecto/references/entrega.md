@@ -79,7 +79,7 @@ primero del autor del PR y después de su riesgo:
 | --- | --- | --- |
 | Bajo | Docs, tests, sin ítem de alto riesgo, CI verde (carril rápido o issue aprobado) | El orquestador, sin esperar; lo lista en el reporte diario |
 | Medio | UI visible, cambios de comportamiento, contratos | El humano, en una ventana de merge |
-| Alto | Seguridad, firmas o aprobaciones, despliegue, datos | Verificación independiente y decisión del humano |
+| Alto | Seguridad, firmas o aprobaciones, despliegue, datos | El humano, tras la revisión del orquestador; verificador independiente sólo en seguridad (auth, permisos, secretos) o datos irreversibles (borrar, reescribir o migrar datos guardados) |
 
 En duda entre dos niveles, el más alto. El guard de los workers
 ([orca-worker-rules](../../tarea-en-worktree/extensions/orca-worker-rules.ts)) bloquea el
