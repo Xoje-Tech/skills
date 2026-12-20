@@ -1,43 +1,49 @@
 # Partir y definir tareas
 
 Cómo se dimensiona, se parte y se escribe un issue para que un worker de IA lo resuelva en
-un solo PR revisable. La [checklist de Ready](checklist-ready.md) comprueba que se cumpla.
+un solo PR. La [checklist de Ready](checklist-ready.md) comprueba que se cumpla.
 
-## Tamaño
+## Tamaño: un resultado de valor que cabe en el apetito
 
-| Medida | Objetivo | Techo |
-| --- | --- | --- |
-| Líneas cambiadas sin contar tests, lockfiles ni archivos generados | 100–250 | 400 en total, tests incluidos |
-| Archivos tocados | 8 o menos | — |
-| Esfuerzo, como si lo hiciera una persona | unas 2 horas | — |
-
-- **Un issue es un PR.** Si el PR del worker pasa de 400 líneas, se parte antes de revisarlo;
-  no hay excepciones.
+- **Un issue es un resultado de valor**, comprobable por sí solo, y un PR. No se parte por
+  repo, por capa ni por paso técnico: si un paso no entrega nada comprobable por sí mismo, va
+  junto con el siguiente.
+- **Apetito, no estimación:** el resultado tiene que entrar en unas 2 horas de worker. Si no
+  entra, se achica el problema o se separa una parte con valor propio; el worker que llega al
+  apetito sin terminar para y reporta, no amplía.
+- **Las líneas son un aviso para quien revisa, no una regla para partir.** Más de unas 400
+  líneas de código (sin contar tests, lockfiles ni archivos generados) se anotan en el PR
+  para revisarlas con más cuidado. Los tests no cuentan para partir.
 - **Una sola cosa por PR.** Un refactor nunca va junto con un cambio de comportamiento. Los
   tests van en el mismo PR que el código que prueban.
-- 400 es un techo, no un objetivo: sobre 200–400 líneas quien revisa deja de encontrar
-  errores. Lo chico se justifica por revisar mejor y porque el agente acierta más en tareas
-  cortas, no porque se mergee más rápido.
+- **Lo mecánico va por el carril rápido** aunque toque un contrato, si no cambia el
+  comportamiento (por ejemplo, subir un pin con sus tests ya existentes).
 
-## Secciones obligatorias
+## Plantilla del issue
 
-1. **Objetivo:** una frase con lo que se va a poder ver o hacer.
-2. **Dónde tocar:** archivos y módulos de entrada, más el ADR o el documento que aplica.
-3. **Hecho cuando:** lista donde cada punto se comprueba con un test o un comando.
-4. **Fuera de alcance:** lo que no entra, nombrado.
-5. **Cómo verificar:** los comandos exactos (los de CI del repo).
-6. **Tamaño estimado:** archivos y líneas esperadas contra la tabla de arriba. Si pasa, se
-   parte.
-7. **Ataques como tests**, sólo cuando toca entradas, permisos, rutas, secretos o red: de 2 a
-   4 escenarios de atacante que fallan antes del cambio y pasan después.
+El humano escribe qué y por qué; el worker planifica el cómo al lanzarse. Nada de lo que el
+agente encuentra leyendo el repo va en el issue: envejece antes de usarse.
 
-Además, lo que ya pide la checklist: escenarios cuando cambia el comportamiento, diseño cuando
-cambia la UI, riesgo y nivel de merge, dependencias mergeadas.
+1. **Título:** el resultado de valor y dónde ocurre.
+2. **Objetivo y por qué:** 2 a 4 líneas: qué cambia para quien usa el producto y lo que el
+   agente no puede sacar del repo (decisiones tomadas fuera, preferencia entre enfoques).
+3. **Hecho cuando:** 3 a 5 criterios observables (qué se hace y qué pasa). Un caso negativo
+   sólo si ese fallo es grave. Un test por criterio; tests de más no suman.
+4. **Contexto:** 1 a 3 punteros (un ADR, un patrón a imitar, una decisión no escrita). Sin
+   archivos ni números de línea.
+5. **Fuera de alcance:** los límites, y cuándo parar y avisar.
+6. **Apetito:** el tope de tiempo de worker.
+7. **Invariantes**, sólo para seguridad o datos irreversibles: lo que no debe poder pasar, sin
+   escribirlo como tests.
+
+Los comandos de verificación viven en `AGENTS.md` y CI; el nivel de riesgo y de merge, en la
+[tabla de merge](../../estandar-proyecto/references/entrega.md); no se copian en cada issue.
 
 ## Cómo partir
 
-Cortes verticales: cada pieza funciona de punta a punta. Nunca "base de datos / lógica /
-pantalla" por separado. En este orden:
+Sólo se parte lo que no cabe en el apetito. Cortes verticales: cada pieza funciona de punta a
+punta. Nunca "base de datos / lógica / pantalla" ni "un repo / el otro" por separado. En
+este orden:
 
 1. Comprobar que la tarea tiene un resultado comprobable. Si no, reescribirla antes de partir.
 2. Componente nuevo: primero un esqueleto que anda de punta a punta con lo mínimo.
@@ -48,7 +54,8 @@ pantalla" por separado. En este orden:
    críticos no se postergan.
 6. Si falta conocimiento, una investigación corta (2 horas como máximo) cuyo resultado es una
    respuesta escrita. Es el último recurso.
-7. Si una pieza todavía pasa el techo, primero la interfaz compartida y después cada lado.
+7. Si una pieza todavía no cabe en el apetito, primero la interfaz compartida y después cada
+   lado.
 8. Preferir el corte que deja descartar una pieza de poco valor y el que da piezas de tamaño
    parecido.
 
@@ -67,8 +74,8 @@ escriben sólo los issues de la rebanada en curso: los siguientes salen de medir
 ## Medir
 
 - Se cuentan issues cerrados por semana; no se estiman puntos.
-- Si más de 1 de cada 3 PRs se pasa de 400 líneas o hay que partirlo, los issues siguen siendo
-  grandes: se baja el tamaño de los issues, no se le exige más a quien revisa.
+- Se mide el tiempo de lanzar el worker a mergear y cuántos issues se cerraron para un mismo
+  resultado de valor: si un resultado necesitó más de un issue, estaba cortado por capa.
 
 ## Fuentes
 
@@ -88,5 +95,11 @@ escriben sólo los issues de la rebanada en curso: los siguientes salen de medir
 - Partir historias: Richard Lawrence
   (<https://www.humanizingwork.com/the-humanizing-work-guide-to-splitting-user-stories/>);
   INVEST, Bill Wake (<https://xp123.com/invest-in-good-stories-and-smart-tasks/>).
-- Ataques como tests: OWASP Abuse Case
-  (<https://cheatsheetseries.owasp.org/cheatsheets/Abuse_Case_Cheat_Sheet.html>).
+- Plantilla y detalle justo a tiempo: Factory
+  (<https://factory.com/articles/coding-agent-task-specifications>); Claude Code
+  (<https://code.claude.com/docs/en/best-practices>); Spotify
+  (<https://engineering.atspotify.com/2025/11/context-engineering-background-coding-agents-part-2>);
+  Kiro, invariantes (<https://kiro.dev/docs/specs/best-practices/>).
+- Apetito: Shape Up (<https://basecamp.com/shapeup/1.2-chapter-03>). Riesgo de una Definition
+  of Ready rígida: Mike Cohn
+  (<https://www.mountaingoatsoftware.com/agile/the-dangers-of-a-definition-of-ready>).
