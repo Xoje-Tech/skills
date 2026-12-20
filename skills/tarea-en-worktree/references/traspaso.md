@@ -29,9 +29,11 @@ estandar-proyecto, y el AGENTS.md del proyecto, que gana ante cualquier diferenc
 0. Primera acción: `git push --dry-run -q origin HEAD`. Si te pide permiso, pará y
    avisame: la configuración de permisos no cargó.
 1. Leé el issue con `gh issue view <n> --comments` y resolvelo con tests primero y la
-   verificación completa del proyecto. Corré la suite en primer plano y esperá su resultado
-   antes de terminar el turno; lo mismo le pedís a todo subagente verificador: el aviso de un
-   trabajo en segundo plano no le llega a un subagente que ya terminó. pytest con
+   verificación completa del proyecto. Mientras iterás corré sólo los tests afectados
+   (`--testmon` o el equivalente del proyecto); la suite completa, una sola vez antes del
+   push. Un subagente verificador corre sólo los tests que necesita, no la suite completa.
+   Toda suite va en primer plano y esperás su resultado antes de terminar el turno: el aviso
+   de un trabajo en segundo plano no le llega a un subagente que ya terminó. pytest con
    `-n <n-de-pytest>` (somos <n-workers> workers en esta máquina), nunca `-n auto`; CI sigue
    con `-n auto`.
 2. Pusheá con `git push origin <tipo>/<n>-<slug>` (sin `-u`) y abrí el PR con
