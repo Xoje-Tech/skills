@@ -60,10 +60,14 @@ En el carril completo el worker es siempre pi; en el rápido no hay worker.
   límite de uso del modelo y la CPU compartida. Uno en "listo para merge" ya no trabaja:
   libera su lugar (paso 5 del orquestador), y el siguiente sale por
   [`Prioridad`](../ritmo-de-trabajo/SKILL.md#prioridad), sin preguntar.
-- **Suites en primer plano.** El orquestador, el worker y todo verificador corren la suite
-  completa en primer plano y esperan su resultado antes de terminar el turno: el aviso de un
-  trabajo en segundo plano no le llega a un subagente que ya terminó (dos verificadores
-  cerraron sin veredicto). El encargo a cada verificador lo dice.
+- **La suite completa corre dos veces por PR, no más.** Mientras itera, el worker corre sólo
+  los tests afectados (`--testmon` o el equivalente del proyecto); la suite completa la
+  corre una vez, antes del push, y CI la corre otra vez como control. Un verificador corre
+  los tests que necesita para su veredicto, no la suite completa. El orquestador no la
+  repite si CI ya pasó sobre el mismo commit. Toda suite que se corre va en primer plano y
+  se espera su resultado antes de terminar el turno: el aviso de un trabajo en segundo
+  plano no le llega a un subagente que ya terminó (dos verificadores cerraron sin
+  veredicto). El encargo a cada verificador lo dice.
 - **Carril de dudas:** ninguna duda deja a un worker esperando al humano. La técnica la decide
   el orquestador y la anota en el issue; la de producto va como comentario en el issue con la
   etiqueta `duda-producto` y el worker sigue con el resto.
@@ -241,7 +245,9 @@ En el carril completo el worker es siempre pi; en el rápido no hay worker.
    contrasta primero su reporte con el criterio de terminado (sección "Reporte") de cada
    skill que nombra el traspaso. Un "not done yet", "pendiente" o "queda para después" que
    el issue o el humano no autorizaron es un stop: vuelve al worker y el PR no se presenta
-   como listo. Después comprueba por su cuenta: la verificación completa del proyecto en el worktree, cada
+   como listo. Después comprueba por su cuenta: CI en verde sobre el commit que se va a
+   mergear (`gh pr view <pr> --json headRefOid,statusCheckRollup`), sin repetir la suite en
+   local si CI ya la corrió sobre ese commit; cada
    escenario que cita el issue recorrido sobre el producto (suite de aceptación o, si aún no
    es ejecutable, a mano o en el navegador, siguiendo la
    [verificación como usuario](../estandar-proyecto/references/verificacion-usuario.md)
