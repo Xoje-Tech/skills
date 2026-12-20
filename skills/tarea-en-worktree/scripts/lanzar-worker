@@ -2,7 +2,8 @@
 # Launch a pi worker in an Orca worktree, safely.
 #
 # Creates the worktree (or reuses the one on --branch), waits until its setup ends and
-# its shell is idle, sends exactly one line and checks that pi started. The line is
+# its shell is idle, sends exactly one line, checks that pi started and that it processed
+# the handoff. The line is
 #   env TMPDIR=<tmp root>/<name>/tmp PYTHONDONTWRITEBYTECODE=1 UV_NO_SYNC=1 pi @<handoff>
 # so each worker has its own TMPDIR outside the repo (tmp root: WORKER_TMP_ROOT, default
 # ~/.cache/orca-workers; created if missing, never removed), writes no bytecode, and
@@ -11,12 +12,16 @@
 #
 # Usage:
 #   lanzar-worker --repo <path> --name <name> --branch <branch> --handoff <file> --issue <n>
-#                 [--base <ref>] [--timeout <s>] [--quiet <s>] [--ritmo <path>]
+#                 [--base <ref>] [--timeout <s>] [--quiet <s>] [--confirm <s>] [--ritmo <path>]
 #                 [--guardrails-pin <file>] [--project-owner <o>] [--project-number <n>]
 #                 [--queue-repos <owner/repo,...>] [--forzar <motivo>]
 #   lanzar-worker --check-guardrails [--guardrails-pin <file>]
 #
 # --issue is required for every launch, maintenance included.
+# --confirm: seconds to wait, once pi started, for a sign on its screen that it processed
+#   the handoff (a working line `❁ …` or a cost above $0.000 in the status bar; default 60).
+# Terminals: a quiet shell whose title is a path receives the line. When no terminal
+#   serves (no pi, no such shell, and the others are quiet), one is created, only once.
 # --base: ref the new worktree starts from, after `git fetch origin` (default
 #   the remote default branch, origin/HEAD; repos are trunk-based).
 # Guardrails proof: before launching (and alone with --check-guardrails, to run when the
@@ -51,7 +56,9 @@
 # already runs there (nothing sent); 4 timeout (shell never idle, or pi did not start);
 # 5 orca, git or gh failed; 6 guardrails proof failed; 7 issue not ready; 8 outside the
 # development block; 9 review queue full; 10 as many workers running as the quota allows
-# (at most 3); 11 AI usage at 95% or more with more than 30 minutes to the reset.
+# (at most 3); 11 AI usage at 95% or more with more than 30 minutes to the reset; 12 pi
+# started but did not process the handoff in --confirm seconds (the message says how to
+# resend it).
 # 6-11 create or send nothing.
 #
 # Env: WORKER_POLL (seconds between polls, default 1), WORKER_GUARDRAILS_PIN, WORKER_TMP_ROOT,
@@ -63,7 +70,7 @@ set -euo pipefail
 usage() { awk 'NR > 1 && !/^#/ {exit} NR > 1' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 die() { local code=$1; shift; echo "lanzar-worker: $*" >&2; exit "$code"; }
 
-repo="" name="" branch="" handoff="" issue="" base="" timeout=600 quiet=5
+repo="" name="" branch="" handoff="" issue="" base="" timeout=600 quiet=5 confirm=60
 pin=${WORKER_GUARDRAILS_PIN:-} check_only=0 forzar="" forzado=0
 project_owner=${WORKER_PROJECT_OWNER:-} project_number=${WORKER_PROJECT_NUMBER:-}
 queue_repos=${WORKER_QUEUE_REPOS:-} ritmo=${WORKER_RITMO:-}
@@ -85,6 +92,7 @@ while [ $# -gt 0 ]; do
     --forzar) forzar=$2; forzado=1; shift 2 ;;
     --timeout) timeout=$2; shift 2 ;;
     --quiet) quiet=$2; shift 2 ;;
+    --confirm) confirm=$2; shift 2 ;;
     -h|--help) usage ;;
     *) echo "lanzar-worker: opción desconocida: $1" >&2; usage ;;
   esac
@@ -272,6 +280,7 @@ for w in json.load(sys.stdin)["result"]["worktrees"]:
 }
 
 # Prints "<handle>\t<state>" for the worktree terminal, state = pi | idle | busy | none.
+# none: no terminal serves (no pi, no quiet path-titled shell, none still producing output).
 terminal_state() {
   orca_json terminal list --worktree "path:$1" | python3 -c '
 import json, sys, time
@@ -285,7 +294,8 @@ for t in terms:
     title = t.get("title") or ""
     if title[:1] in "~/" and now_ms - (t.get("lastOutputAt") or 0) >= quiet_ms:
         print(t["handle"] + "\tidle"); sys.exit()
-print((terms[0]["handle"] if terms else "-") + ("\tbusy" if terms else "\tnone"))
+busy = [t for t in terms if now_ms - (t.get("lastOutputAt") or 0) < quiet_ms]
+print((busy[0]["handle"] + "\tbusy") if busy else "-\tnone")
 ' "$quiet"
 }
 
@@ -302,6 +312,16 @@ import json, sys
 tail = json.load(sys.stdin)["result"]["terminal"]["tail"]
 print("\n".join(line for line in tail if line.strip())[-800:])
 ' || true
+}
+
+# True when pi's screen shows it processed the handoff: a working line or a cost > 0.
+handoff_processed() {
+  screen_tail "$1" | python3 -c '
+import re, sys
+text = sys.stdin.read()
+cost = [float(c) for c in re.findall(r"\$(\d+\.\d+)", text)]
+sys.exit(0 if re.search(r"❁ [^\n]*…", text) or any(c > 0 for c in cost) else 1)
+'
 }
 
 # A worker that already runs answers 3 before any rhythm check.
@@ -351,8 +371,8 @@ else
   echo "worktree existente: $path"
 fi
 
-# Wait for setup to finish and the shell to be idle. A terminal is created only if
-# the worktree has none.
+# Wait for setup to finish and the shell to be idle. A terminal is created (once) only
+# when none serves.
 deadline=$(( $(date +%s) + timeout ))
 created=0 handle="" state=""
 while :; do
@@ -385,6 +405,15 @@ while :; do
       if move_en_curso "$item"; then echo "ítem $item movido a Etapa = En curso"
       else echo "lanzar-worker: aviso: no se pudo mover $item a En curso; el orquestador lo mueve a mano" >&2; fi
     fi
+    confirm_deadline=$(( $(date +%s) + confirm ))
+    until handoff_processed "$handle"; do
+      [ "$(date +%s)" -lt "$confirm_deadline" ] || die 12 "pi arrancó en $handle pero no procesó el traspaso en ${confirm}s. Reenvialo con:
+  orca terminal send --terminal $handle --text \"@$handoff\" --enter
+Pantalla:
+$(screen_tail "$handle")"
+      sleep "$poll"
+    done
+    echo "traspaso procesado en $handle"
     exit 0
   fi
   if [ "$(date +%s)" -ge "$deadline" ]; then

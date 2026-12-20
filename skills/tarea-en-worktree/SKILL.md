@@ -140,9 +140,10 @@ En el carril completo el worker es siempre pi; en el rápido no hay worker.
    UV_NO_SYNC=1 pi @<archivo>`: cada worker tiene su `TMPDIR` en
    `~/.cache/orca-workers/<name>/tmp`, o bajo `WORKER_TMP_ROOT`, fuera del repo, y `uv run`
    no sincroniza solo) y comprueba que pi arrancó
-   (el título de la terminal pasa a `π`). Nunca escribe nada en el shell antes de pi: un
+   (el título de la terminal pasa a `π`). Si ninguna terminal del worktree sirve (ni pi ni un
+   shell quieto con título de ruta) y ninguna sigue imprimiendo, crea una, una sola vez. Nunca escribe nada en el shell antes de pi: un
    texto suelto en un shell que todavía corre el setup se ejecuta como comando. Sale con 0
-   si pi arrancó, 3 si pi ya corría (no envía nada), 4 si el shell no quedó listo o pi no
+   si pi arrancó y procesó el traspaso, 12 si arrancó sin procesarlo (paso 4), 3 si pi ya corría (no envía nada), 4 si el shell no quedó listo o pi no
    arrancó (muestra la pantalla), 5 si falló `orca` o `git` y 6 si falló la prueba de
    guardrails. Sale con 2, sin llamar a nada, si falta `--issue` o no encuentra el script
    `ritmo`.
@@ -190,7 +191,14 @@ En el carril completo el worker es siempre pi; en el rápido no hay worker.
    comando en el shell (fish, zsh…) y caracteres como `(`, `$` o comillas lo rompen.
    `<tipo>` es el de Conventional Commits (`feat`, `fix`, `docs`, `ci`…).
 4. **Confirmar el arranque.** Con salida distinta de 0, leer el motivo, corregir y relanzar;
-   no reportar el lanzamiento hasta que `lanzar-worker` diga `pi arrancó`.
+   no reportar el lanzamiento hasta que `lanzar-worker` diga `traspaso procesado`. Tras
+   `pi arrancó` espera hasta `--confirm` segundos (60 por defecto) una señal de que el worker
+   procesó el traspaso (una línea `❁ …` o un costo mayor que `$0.000` en la barra); si no
+   aparece sale con 12 y el comando para reenviarlo
+   (`orca terminal send --terminal <handle> --text "@<traspaso>" --enter`). Causa vista en
+   Xoje-Tech/life-os#379: el `@traspaso` inicial se perdió cuando gentle-pi avisó `applied saved
+   model config to 10 agent(s)… 10 new agent(s)`; si se reproduce, se reporta como defecto del
+   proveedor (skill gentle-ai-provider-defect-report) y no se parchea acá.
 5. **Vigilar al worker** hasta que reporte "listo para merge" y entonces **liberar su lugar**:
    `orca terminal close --worktree path:<ruta> --all`, conservando el worktree. Si la
    revisión o un verificador piden correcciones, relanzar pi ahí con `lanzar-worker` (mismo
@@ -203,7 +211,8 @@ En el carril completo el worker es siempre pi; en el rápido no hay worker.
    autorización explícita de commit, push y PR: sin ella el harness del worker (pi) para
    antes de publicar. Vigilar con [`vigilar-workers`](scripts/vigilar-workers) en segundo
    plano (`vigilar-workers --interval 60`, o `--once` en un bucle propio): imprime una
-   línea por evento nuevo, sin repetir mientras dure. `--root <ruta>` limita a los workers
+   línea por evento nuevo al momento, también con la salida a un pipe o a un monitor (sin
+   `PYTHONUNBUFFERED`), sin repetir mientras dure. `--root <ruta>` limita a los workers
    cuyo worktree es esa ruta o está debajo:
 
    | Evento | Qué detecta | Qué hacer |
